@@ -12,7 +12,7 @@ type ChatMsg = {
   createdAt: string;
 };
 
-const STORAGE_KEY = "mimo_chatweb_session_v1";
+const STORAGE_KEY = "fintech_chatweb_session_v1";
 
 function getOrCreateSessionId(): string {
   if (typeof window === "undefined") return "";
@@ -95,7 +95,7 @@ export function ChatWebWidget() {
         <div className="flex h-[430px] w-[330px] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl sm:w-[355px]">
           <div className="bg-brand-gradient flex items-center justify-between px-4 py-3 text-white">
             <div>
-              <div className="text-[14px] font-semibold">Chat MIMO en línea</div>
+              <div className="text-[14px] font-semibold">Chat Fintech en línea</div>
               <div className="text-[11.5px] text-white/85">
                 {assigneeName ? `Atendido por ${assigneeName}` : "¡Hola! ¿Qué imprevisto resolvemos hoy?"}
               </div>
@@ -125,7 +125,7 @@ export function ChatWebWidget() {
           <div className="scrollbar-thin flex-1 space-y-2.5 overflow-y-auto bg-zinc-50/70 p-3.5">
             {messages.length === 0 ? (
               <div className="rounded-xl bg-white p-3 text-[12.5px] leading-relaxed text-zinc-600 shadow-sm">
-                ¡Hola! Soy <strong>MIMO</strong>. Escríbenos sobre requisitos, montos (S/ 100 a S/ 1,000), pagos o tu solicitud. Un asesor o nuestro asistente te responderá al instante.
+                ¡Hola! Soy <strong>Fintech</strong>. Escríbenos sobre requisitos, montos (S/ 100 a S/ 1,000), pagos o tu solicitud. Un asesor o nuestro asistente te responderá al instante.
               </div>
             ) : (
               messages.map((m) => {
@@ -175,7 +175,7 @@ export function ChatWebWidget() {
           className="bg-brand-gradient flex items-center gap-2 rounded-full px-4 py-3 text-[13.5px] font-semibold text-white shadow-lg transition-transform hover:scale-105"
         >
           <MessageCircle className="h-4 w-4" />
-          <span>Chat MIMO</span>
+          <span>Chat Fintech</span>
         </button>
       )}
     </div>

@@ -262,7 +262,7 @@ export function AutomationDrawer({
               <Textarea
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Hola {nombre}, gracias por comunicarte con Prestia..."
+                placeholder="Hola {nombre}, gracias por comunicarte con Fintech..."
               />
             </Field>
           </div>

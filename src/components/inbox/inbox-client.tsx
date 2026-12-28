@@ -62,7 +62,7 @@ const QUICK_REPLIES = [
   {
     cmd: "/saludo",
     label: "Saludo inicial",
-    text: "Hola, te saluda el equipo de Prestia. ¿En qué podemos ayudarte hoy?",
+    text: "Hola, te saluda el equipo de Fintech. ¿En qué podemos ayudarte hoy?",
   },
   {
     cmd: "/requisitos",

@@ -1,6 +1,6 @@
-# Prestia — guía para construir módulos
+# Fintech — guía para construir módulos
 
-Proyecto: `c:\Fintech\prestia` (Next.js 15 App Router + TypeScript + Tailwind 3 + Prisma/SQLite). Idioma de la UI: español (Perú). Moneda: soles (PEN).
+Proyecto: `c:\Fintech\fintech` (Next.js 15 App Router + TypeScript + Tailwind 3 + Prisma/SQLite). Idioma de la UI: español (Perú). Moneda: soles (PEN).
 
 ## Reglas de diseño (obligatorias)
 - Minimalista y profesional. **Sin mayúsculas sostenidas** (nada de `uppercase`, ni `tracking-wider`), texto en tipo oración.
@@ -42,9 +42,9 @@ Proyecto: `c:\Fintech\prestia` (Next.js 15 App Router + TypeScript + Tailwind 3 
 - Cuando una acción cambie datos, en el cliente llama `router.refresh()` tras el éxito.
 - Next 15: `params` y `searchParams` son `Promise` → `const { id } = await params`.
 - Registra en el timeline con `logActivity` los eventos relevantes (cambio de etapa, notas, pagos, mensajes).
-- Usuarios demo: admin@prestia.pe / Prestia2026 (también asesor@, analista@, cobranza@).
+- Usuarios demo: admin@fintech.pe / Prestia2026 (también asesor@, analista@, cobranza@).
 
 ## Verificación
-- Ejecuta `npx tsc --noEmit` en `c:\Fintech\prestia` y corrige **los errores en tus archivos** (otros agentes trabajan en paralelo; ignora errores de archivos que no son tuyos).
+- Ejecuta `npx tsc --noEmit` en `c:\Fintech\fintech` y corrige **los errores en tus archivos** (otros agentes trabajan en paralelo; ignora errores de archivos que no son tuyos).
 - **No ejecutes** `next build`, `next dev`, `npm install`, `prisma db push` ni la semilla. No instales paquetes.
 - No toques archivos fuera de tu alcance. Al terminar, responde con la lista de archivos creados y cualquier cambio que necesites en archivos compartidos.

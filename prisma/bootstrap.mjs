@@ -5,7 +5,7 @@ const db = new PrismaClient();
 
 /**
  * Inicialización idempotente para producción (Coolify / VPS).
- * Solo crea el usuario administrador, parámetros comerciales MIMO,
+ * Solo crea el usuario administrador, parámetros comerciales Fintech,
  * cuenta bancaria inicial y plantillas si la tabla User está vacía.
  */
 async function main() {
@@ -15,15 +15,15 @@ async function main() {
     return;
   }
 
-  console.log("Inicializando base de datos MIMO en producción...");
+  console.log("Inicializando base de datos Fintech en producción...");
 
-  const adminEmail = process.env.ADMIN_EMAIL?.trim() || "admin@mimo.pe";
-  const adminPassword = process.env.ADMIN_PASSWORD?.trim() || "Mimo2026!";
+  const adminEmail = process.env.ADMIN_EMAIL?.trim() || "admin@fintech.pe";
+  const adminPassword = process.env.ADMIN_PASSWORD?.trim() || "Fintech2026!";
   const passwordHash = await bcrypt.hash(adminPassword, 10);
 
   await db.user.create({
     data: {
-      name: "Administrador MIMO",
+      name: "Administrador Fintech",
       email: adminEmail,
       passwordHash,
       role: "admin",
@@ -32,7 +32,7 @@ async function main() {
   });
 
   const defaults = {
-    company_name: "MIMO",
+    company_name: "Fintech",
     min_amount: "100",
     max_amount: "1000",
     min_installments: "3",
@@ -71,13 +71,13 @@ async function main() {
     {
       name: "codigo_verificacion",
       category: "authentication",
-      body: "{{1}} es tu código de verificación MIMO. Por tu seguridad, no lo compartas.",
+      body: "{{1}} es tu código de verificación Fintech. Por tu seguridad, no lo compartas.",
       variables: "codigo",
     },
     {
       name: "bienvenida_solicitud",
       category: "utility",
-      body: "¡Hola {{1}}! Soy MIMO. Recibimos tu solicitud {{2}} por {{3}}. ¡Vamos paso a paso!",
+      body: "¡Hola {{1}}! Soy Fintech. Recibimos tu solicitud {{2}} por {{3}}. ¡Vamos paso a paso!",
       variables: "nombre,codigo,monto",
     },
     {

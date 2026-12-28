@@ -496,7 +496,7 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
       </nav>
 
       <main className="mx-auto max-w-4xl space-y-4 px-4 py-4 sm:px-8 sm:py-6">
-        <div className="bg-mimo-hero-gradient relative overflow-hidden rounded-2xl px-5 py-5 text-white shadow-md sm:px-6 sm:py-6">
+        <div className="bg-fintech-hero-gradient relative overflow-hidden rounded-2xl px-5 py-5 text-white shadow-md sm:px-6 sm:py-6">
           <div className="relative flex items-center justify-between gap-4">
             {/* Izquierda: Avatar selfie + Nombre y DNI */}
             <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
@@ -518,7 +518,7 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
 
               <div className="min-w-0 space-y-1">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-[11.5px] font-semibold text-white backdrop-blur-sm">
-                  Mi cuenta MIMO
+                  Mi cuenta Fintech
                 </span>
                 <h1 className="truncate text-[22px] font-semibold leading-tight tracking-tight text-white sm:text-[26px]">
                   Hola, {data.firstName}
@@ -529,11 +529,11 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
               </div>
             </div>
 
-            {/* Derecha: Imagen de MIMO optimizada */}
+            {/* Derecha: Imagen de Fintech optimizada */}
             <div className="relative hidden shrink-0 sm:block">
               <Image
-                src="/images/mimo-hero.png"
-                alt="MIMO — Tu amigo de confianza"
+                src="/images/fintech-hero.png"
+                alt="Fintech — Tu amigo de confianza"
                 width={220}
                 height={146}
                 priority
@@ -814,7 +814,7 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
                     <h2 className="text-[18px] font-semibold text-zinc-900">
                       {lastPaidLoan
                         ? `¡Excelente! Cumpliste con ${lastPaidLoan.code} y sigues construyendo tu historial.`
-                        : "¡Hola! Soy MIMO. ¿Qué imprevisto resolvemos hoy?"}
+                        : "¡Hola! En Fintech, ¿Qué imprevisto resolvemos hoy?"}
                     </h2>
                     <p className="text-[13.5px] text-zinc-500">
                       Elige entre S/ 250 y S/ 1,000 en un solo pago o en cuotas.

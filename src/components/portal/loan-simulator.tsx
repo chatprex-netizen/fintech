@@ -122,7 +122,7 @@ export function LoanSimulator({
         <div className="rounded-xl bg-white p-3.5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="text-[12.5px] text-zinc-600">Total al vencimiento</span>
-            <span className="num text-mimo-gradient text-[24px] font-bold tracking-tight">
+            <span className="num text-fintech-gradient text-[24px] font-bold tracking-tight">
               {money(sim.payment)}
             </span>
           </div>

@@ -10,7 +10,7 @@ import { api } from "@/lib/api-client";
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const [email, setEmail] = useState("admin@prestia.pe");
+  const [email, setEmail] = useState("admin@fintech.pe");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -50,7 +50,7 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         <Link href="/" className="mb-8 flex items-center justify-center gap-2">
           <span className="bg-brand-gradient flex h-8 w-8 items-center justify-center rounded-lg text-[14px] font-semibold text-white">m</span>
-          <span className="text-[17px] font-semibold tracking-tight text-zinc-900">MIMO</span>
+          <span className="text-[17px] font-semibold tracking-tight text-zinc-900">Fintech</span>
         </Link>
         <div className="surface p-7">
           <h1 className="text-[18px] font-semibold tracking-tight">Ingresa a tu espacio</h1>
@@ -60,7 +60,7 @@ export default function LoginPage() {
           </Suspense>
         </div>
         <p className="mt-6 text-center text-[12px] text-zinc-400">
-          Demo (clave Prestia2026): admin@prestia.pe · analista@prestia.pe · cobranza@prestia.pe · caja@prestia.pe
+          Demo (clave Fintech2026): admin@fintech.pe · analista@fintech.pe · cobranza@fintech.pe · caja@fintech.pe
         </p>
       </div>
     </div>

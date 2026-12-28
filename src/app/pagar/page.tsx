@@ -19,7 +19,7 @@ export default async function PagarPage({
       <main className="mx-auto max-w-lg px-5 py-8 sm:py-12">
         <div className="mb-6">
           <h1 className="text-[24px] font-semibold tracking-tight text-zinc-900">
-            Reportar pago de <span className="text-mimo-gradient">cuota o préstamo</span>
+            Reportar pago de <span className="text-fintech-gradient">cuota o préstamo</span>
           </h1>
           <p className="mt-1.5 text-[14px] text-zinc-600">
             Busca tu préstamo por DNI o código y sube la captura de tu Yape, Plin o transferencia bancaria.

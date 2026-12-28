@@ -22,7 +22,7 @@ export function isSettingEnabled(val: string | undefined, defaultVal = true): bo
 }
 
 export function getPaymentPlatformsConfig(settings: Record<string, string>): PaymentPlatformConfig[] {
-  const company = settings.company_name || "Prestia";
+  const company = settings.company_name || "Fintech";
   const yape = settings.payment_yape || "999 888 777";
   const plin = settings.payment_plin || "999 888 777";
   const bank = settings.payment_bank || "BCP Soles 193-1234567-0-01";

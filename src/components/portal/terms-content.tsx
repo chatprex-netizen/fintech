@@ -9,7 +9,7 @@ export function TermsContent() {
         <h3 className="text-[15px] font-semibold text-zinc-900">1. Objeto y alcance</h3>
         <p>
           Los presentes Términos y Condiciones regulan la solicitud, evaluación, otorgamiento y gestión de préstamos
-          personales ofrecidos por Prestia a personas naturales mayores de 18 años residentes en el Perú, con Documento
+          personales ofrecidos por Fintech a personas naturales mayores de 18 años residentes en el Perú, con Documento
           Nacional de Identidad (DNI) vigente.
         </p>
       </section>
@@ -33,7 +33,7 @@ export function TermsContent() {
         <h3 className="text-[15px] font-semibold text-zinc-900">3. Evaluación y verificación de identidad</h3>
         <p>
           Al enviar su solicitud, el usuario declara que la información proporcionada y las imágenes de su DNI y selfie
-          son veraces y corresponden a su identidad. Prestia podrá validar estos datos con fuentes públicas, centrales
+          son veraces y corresponden a su identidad. Fintech podrá validar estos datos con fuentes públicas, centrales
           de riesgo y procesos de verificación biométrica o documental.
         </p>
       </section>
@@ -55,7 +55,7 @@ export function TermsContent() {
       <section className="space-y-2">
         <h3 className="text-[15px] font-semibold text-zinc-900">5. Canal operativo por WhatsApp</h3>
         <p>
-          Prestia opera la atención comercial, validación de identidad, envío de cronogramas, recordatorios de pago y
+          Fintech opera la atención comercial, validación de identidad, envío de cronogramas, recordatorios de pago y
           seguimiento de solicitudes principalmente a través de WhatsApp al número celular verificado por el usuario.
           El consentimiento para recibir comunicaciones operativas por este canal es indispensable para tramitar el
           crédito.
@@ -74,7 +74,7 @@ export function TermsContent() {
       <section className="space-y-2">
         <h3 className="text-[15px] font-semibold text-zinc-900">7. Libro de reclamaciones y atención</h3>
         <p>
-          Conforme a la Ley N.º 29571 y su Reglamento del Libro de Reclamaciones, Prestia pone a disposición de sus
+          Conforme a la Ley N.º 29571 y su Reglamento del Libro de Reclamaciones, Fintech pone a disposición de sus
           usuarios su Libro de Reclamaciones virtual para registrar cualquier queja o reclamo sobre el servicio prestado,
           el cual será atendido dentro del plazo legal de quince (15) días hábiles improrrogables.
         </p>

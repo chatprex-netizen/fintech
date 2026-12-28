@@ -114,9 +114,9 @@ export async function chargeYapeViaCulqi(input: {
       body: JSON.stringify({
         amount: amountCents,
         currency_code: "PEN",
-        email: input.email || `cliente-${input.dni}@mimo.pe`,
+        email: input.email || `cliente-${input.dni}@fintech.pe`,
         source_id: tokenData.id,
-        description: `Pago préstamo ${input.loanCode} - MIMO`,
+        description: `Pago préstamo ${input.loanCode} - Fintech`,
         metadata: {
           loanId: input.loanId,
           loanCode: input.loanCode,

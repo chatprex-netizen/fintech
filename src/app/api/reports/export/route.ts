@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
   const range = parseDateBounds(desde, hasta);
 
   let csv = "";
-  let filename = `prestia-${tipo}.csv`;
+  let filename = `fintech-${tipo}.csv`;
 
   switch (tipo) {
     case "leads": {
@@ -342,7 +342,7 @@ export async function GET(req: NextRequest) {
       return Response.json({ error: "Tipo de exportación inválido" }, { status: 400 });
   }
 
-  if (desde && hasta) filename = `prestia-${tipo}-${desde}_${hasta}.csv`;
+  if (desde && hasta) filename = `fintech-${tipo}-${desde}_${hasta}.csv`;
 
   return new Response(csv, {
     status: 200,

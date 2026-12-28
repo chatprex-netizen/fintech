@@ -21,7 +21,7 @@ export function PortalLogo({ className, light = false }: { className?: string; l
   return (
     <Link href="/" className={cn("inline-flex items-center gap-2", className)}>
       <span className="bg-brand-gradient flex h-7 w-7 items-center justify-center rounded-lg text-[13px] font-semibold text-white">
-        m
+        F
       </span>
       <span
         className={cn(
@@ -29,7 +29,7 @@ export function PortalLogo({ className, light = false }: { className?: string; l
           light ? "text-white" : "text-zinc-900",
         )}
       >
-        MIMO
+        Fintech
       </span>
     </Link>
   );
@@ -184,10 +184,10 @@ export function PortalFooter() {
             <div className="flex items-center gap-3">
               <PortalLogo light />
               <span className="text-zinc-600">·</span>
-              <span className="text-[13px] text-zinc-400">Tu amigo de confianza · #LlegóMIMO</span>
+              <span className="text-[13px] text-zinc-400">Tu amigo de confianza · #Fintech</span>
             </div>
             <p className="text-[12.5px] text-zinc-400">
-              Con MIMO, un imprevisto no te detiene. Inclusión y acceso progresivo al crédito.
+              Con Fintech, un imprevisto no te detiene. Inclusión y acceso progresivo al crédito.
             </p>
           </div>
 
@@ -244,7 +244,7 @@ export function PortalFooter() {
         <div className="my-6 h-px bg-zinc-800" />
 
         <div className="flex flex-col gap-3 text-[13px] text-zinc-400 sm:flex-row sm:items-center sm:justify-between">
-          <span>© {new Date().getFullYear()} MIMO. Todos los derechos reservados.</span>
+          <span>© {new Date().getFullYear()} Fintech. Todos los derechos reservados.</span>
           <nav aria-label="Enlaces legales" className="flex flex-wrap items-center gap-6">
             <Link href="/terminos" className="text-zinc-300 transition-colors hover:text-mint-400">
               Términos y condiciones

@@ -56,12 +56,12 @@
   .bg-brand-soft {
     background: linear-gradient(135deg, rgba(131, 58, 180, 0.08) 0%, rgba(253, 29, 29, 0.06) 50%, rgba(252, 176, 69, 0.1) 100%);
   }
-  .bg-mimo-hero-gradient {
+  .bg-fintech-hero-gradient {
     background: linear-gradient(135deg, #833AB4 0%, #FD1D1D 50%, #FCB045 100%);
     background-size: 200% 200%;
     animation: gradient-shift 10s ease infinite;
   }
-  .text-mimo-gradient {
+  .text-fintech-gradient {
     background: linear-gradient(90deg, #833AB4 0%, #FD1D1D 50%, #FCB045 100%);
     -webkit-background-clip: text;
     background-clip: text;
@@ -155,7 +155,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bg-mimo-hero-gradient,
+  .bg-fintech-hero-gradient,
   .animate-fade-up,
   .animate-fade-up-1,
   .animate-fade-up-2,

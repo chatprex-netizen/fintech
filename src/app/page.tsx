@@ -58,7 +58,7 @@ const TESTIMONIALS = [
   {
     name: "Luis Mendoza",
     business: "Movilidad escolar · S/ 600",
-    quote: "MIMO te habla claro desde el primer clic. Sabes exactamente cuánto pagas, sin letras chicas ni cobros sorpresa.",
+    quote: "Fintech te habla claro desde el primer clic. Sabes exactamente cuánto pagas, sin letras chicas ni cobros sorpresa.",
   },
   {
     name: "Rosa Paredes",
@@ -69,9 +69,9 @@ const TESTIMONIALS = [
 
 const FAQS: FaqItem[] = [
   {
-    question: "¿Qué es MIMO y cómo funciona?",
+    question: "¿Qué es Fintech y cómo funciona?",
     answer:
-      "MIMO es tu amigo de confianza para resolver imprevistos económicos rápidos sin complicarte la vida. Empiezas con montos accesibles y, cumpliendo puntualmente, construyes tu historial para acceder a montos mayores y mejores tasas.",
+      "Fintech es tu amigo de confianza para resolver imprevistos económicos rápidos sin complicarte la vida. Empiezas con montos accesibles y, cumpliendo puntualmente, construyes tu historial para acceder a montos mayores y mejores tasas.",
   },
   {
     question: "¿Qué montos, plazos y tasas manejan?",
@@ -86,7 +86,7 @@ const FAQS: FaqItem[] = [
   {
     question: "¿Cobran algo por adelantado para evaluar o desembolsar?",
     answer:
-      "No. MIMO nunca solicita depósitos previos, comisiones de verificación ni adelantos de ningún tipo.",
+      "No. Fintech nunca solicita depósitos previos, comisiones de verificación ni adelantos de ningún tipo.",
   },
 ];
 
@@ -100,7 +100,7 @@ export default async function HomePage() {
       <PortalIntro />
       <PortalHeader />
 
-      {/* Hero estilo Payonta adaptado a MIMO: blanco limpio a la izquierda + degradado animado MIMO a la derecha */}
+      {/* Hero estilo Payonta adaptado a Fintech: blanco limpio a la izquierda + degradado animado Fintech a la derecha */}
       <section className="relative overflow-hidden bg-white pb-12 pt-6 sm:pb-16 sm:pt-10">
         {/* Mancha orgánica decorativa superior derecha */}
         <div
@@ -109,20 +109,20 @@ export default async function HomePage() {
         />
 
         <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-10">
-          {/* Columna izquierda: Voz de MIMO + CTA */}
+          {/* Columna izquierda: Voz de Fintech + CTA */}
           <div className="animate-fade-up space-y-5 lg:col-span-5">
             <div className="bg-brand-soft inline-flex items-center gap-2 rounded-full border border-[#833AB4]/20 px-3.5 py-1 text-[12.5px] font-medium text-[#833AB4]">
               <Sparkles className="h-3.5 w-3.5 animate-pulse text-[#FD1D1D]" />
-              <span>¡Llegó MIMO! · #LlegóMIMO</span>
+              <span>Créditos 100 % digitales · Fintech</span>
             </div>
 
             <h1 className="animate-fade-up-1 text-[32px] font-semibold leading-[1.12] tracking-tight text-zinc-950 sm:text-[42px]">
-              ¡Hola! Soy MIMO.{" "}
-              <span className="text-mimo-gradient">¿Qué imprevisto resolvemos hoy?</span>
+              ¡Hola! En Fintech,{" "}
+              <span className="text-fintech-gradient">¿Qué imprevisto resolvemos hoy?</span>
             </h1>
 
             <p className="animate-fade-up-2 text-[15px] leading-relaxed text-zinc-600">
-              Con MIMO, un imprevisto no te detiene. Solicita desde{" "}
+              Con Fintech, un imprevisto no te detiene. Solicita desde{" "}
               <strong className="font-semibold text-zinc-900">{moneyShort(limits.minAmount)}</strong> a un plazo máximo de{" "}
               <strong className="font-semibold text-zinc-900">30 días</strong>, rápido y sin complicaciones.
             </p>
@@ -132,7 +132,7 @@ export default async function HomePage() {
                 href="/solicitar"
                 className="bg-brand-gradient-pill inline-flex h-11 items-center gap-2 rounded-xl px-5 text-[14px] font-medium text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
               >
-                MIMO te da una mano
+                Solicitar préstamo
                 <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
               </Link>
               <Link
@@ -159,16 +159,16 @@ export default async function HomePage() {
             </div>
           </div>
 
-          {/* Columna derecha: Contenedor orgánico con degradado animado MIMO + ilustración + Simulador */}
+          {/* Columna derecha: Contenedor orgánico con degradado animado Fintech + ilustración + Simulador */}
           <div className="animate-fade-up-2 relative lg:col-span-7">
-            <div className="bg-mimo-hero-gradient relative rounded-[2rem] p-4 shadow-xl sm:p-6">
+            <div className="bg-fintech-hero-gradient relative rounded-[2rem] p-4 shadow-xl sm:p-6">
               {/* Ilustración fintech integrada en la parte superior/lateral en desktop */}
               <div className="grid items-center gap-5 md:grid-cols-12">
                 <div className="hidden md:col-span-5 md:block">
                   <div className="animate-float-slow flex items-center justify-center transition-transform duration-300 hover:scale-[1.03]">
                     <Image
-                      src="/images/mimo-hero.png"
-                      alt="MIMO — Tu préstamo aprobado desde tu celular"
+                      src="/images/fintech-hero.png"
+                      alt="Fintech — Tu préstamo aprobado desde tu celular"
                       width={1024}
                       height={682}
                       priority
@@ -232,7 +232,7 @@ export default async function HomePage() {
                     key={tier.level}
                     className={
                       isFeatured
-                        ? "bg-mimo-hero-gradient rounded-2xl p-6 text-white shadow-lg transition-transform duration-200 hover:-translate-y-1"
+                        ? "bg-fintech-hero-gradient rounded-2xl p-6 text-white shadow-lg transition-transform duration-200 hover:-translate-y-1"
                         : "rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-[#833AB4]/30 hover:shadow-md"
                     }
                   >
@@ -291,7 +291,7 @@ export default async function HomePage() {
                 Empieza hoy con S/ 400 y crece hasta S/ 1,000+
               </h2>
               <p className="text-[14.5px] leading-relaxed text-zinc-600">
-                En MIMO creemos en las segundas y terceras oportunidades basadas en tu cumplimiento. Cada vez que cumples a tiempo, tu límite sube y accedes a tasas más bajas (del <strong>20 %</strong> hasta el <strong>10 %</strong>).
+                En Fintech creemos en las segundas y terceras oportunidades basadas en tu cumplimiento. Cada vez que cumples a tiempo, tu límite sube y accedes a tasas más bajas (del <strong>20 %</strong> hasta el <strong>10 %</strong>).
               </p>
               <div className="rounded-xl bg-zinc-50 p-4 text-[13px] text-zinc-600">
                 <strong className="text-zinc-900">Próximamente:</strong> préstamos en cuotas mensuales para que tengas aún más flexibilidad.
@@ -313,8 +313,8 @@ export default async function HomePage() {
             <div className="relative lg:col-span-5">
               <div className="overflow-hidden rounded-2xl bg-white p-3 shadow-sm">
                 <Image
-                  src="/images/mimo-vision.jpg"
-                  alt="MIMO: inclusión y acceso progresivo al crédito"
+                  src="/images/fintech-vision.jpg"
+                  alt="Fintech: inclusión y acceso progresivo al crédito"
                   width={520}
                   height={420}
                   className="h-auto w-full rounded-xl object-cover"
@@ -322,14 +322,14 @@ export default async function HomePage() {
               </div>
             </div>
             <div className="space-y-4 lg:col-span-7">
-              <span className="text-mimo-gradient inline-block text-[12.5px] font-semibold uppercase tracking-wider">
-                MIMO está contigo · #LlegóMIMO
+              <span className="text-fintech-gradient inline-block text-[12.5px] font-semibold uppercase tracking-wider">
+                Fintech está contigo · #Fintech
               </span>
               <h2 className="text-[26px] font-semibold leading-tight tracking-tight text-zinc-900">
                 No juzga, no complica y siempre te habla claro
               </h2>
               <p className="text-[14.5px] leading-relaxed text-zinc-600">
-                MIMO es ese amigo ingenioso, buena onda y resolutivo que te ayuda a enfrentar los imprevistos económicos y, con el tiempo, te acompaña para construir un historial financiero sólido.
+                Fintech es ese amigo ingenioso, buena onda y resolutivo que te ayuda a enfrentar los imprevistos económicos y, con el tiempo, te acompaña para construir un historial financiero sólido.
               </p>
               <div className="grid gap-3 pt-2 sm:grid-cols-2">
                 <div className="rounded-xl bg-white p-4 shadow-xs">
@@ -387,7 +387,7 @@ export default async function HomePage() {
         {/* Casos reales / Testimonios */}
         <section className="py-6 sm:py-10">
           <div className="mb-5 max-w-lg">
-            <h2 className="text-[24px] font-semibold tracking-tight text-zinc-900">Historias reales con MIMO</h2>
+            <h2 className="text-[24px] font-semibold tracking-tight text-zinc-900">Historias reales con Fintech</h2>
             <p className="mt-1.5 text-[14px] text-zinc-500">
               Emprendedores que resolvieron un imprevisto y hoy siguen creciendo.
             </p>
@@ -411,7 +411,7 @@ export default async function HomePage() {
             <div className="flex items-center gap-3">
               <ShieldCheck className="h-5 w-5 shrink-0 text-[#833AB4]" strokeWidth={1.75} />
               <div>
-                <strong className="font-semibold">Compromiso MIMO:</strong> Nunca solicitamos adelantos, comisiones previas ni depósitos de verificación.
+                <strong className="font-semibold">Compromiso Fintech:</strong> Nunca solicitamos adelantos, comisiones previas ni depósitos de verificación.
               </div>
             </div>
             <Link
@@ -428,7 +428,7 @@ export default async function HomePage() {
           <div className="mb-6 max-w-lg">
             <h2 className="text-[24px] font-semibold tracking-tight text-zinc-900">Preguntas frecuentes</h2>
             <p className="mt-1.5 text-[14px] text-zinc-500">
-              Resolvemos tus dudas principales antes de solicitar con MIMO.
+              Resolvemos tus dudas principales antes de solicitar con Fintech.
             </p>
           </div>
           <FaqAccordion items={FAQS} />

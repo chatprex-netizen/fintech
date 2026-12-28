@@ -1,4 +1,4 @@
-# Despliegue en VPS con Coolify (MIMO / Prestia)
+# Despliegue en VPS con Coolify (Fintech)
 
 Esta guía resume los pasos para desplegar la aplicación en un VPS usando **Coolify** con base de datos **PostgreSQL** y almacenamiento persistente para documentos KYC (`/app/storage`).
 
@@ -22,7 +22,7 @@ Esto evita que las fotos de DNI, selfies y vouchers de pago se pierdan al redesp
 Configura las siguientes variables en Coolify (ver `.env.example`):
 - `DATABASE_URL`: URL interna de tu PostgreSQL en Coolify.
 - `AUTH_SECRET`: cadena aleatoria de al menos 32 caracteres (`openssl rand -hex 32`).
-- `APP_URL`: URL pública HTTPS de tu dominio (ej. `https://app.mimo.pe`).
+- `APP_URL`: URL pública HTTPS de tu dominio (ej. `https://app.fintech.pe`).
 - `ADMIN_EMAIL` y `ADMIN_PASSWORD`: credenciales del usuario administrador inicial (se crea automáticamente en el primer arranque si no hay usuarios).
 - `AUTO_BOOTSTRAP`: `true`.
 - `CRON_SECRET`: token para automatizaciones programadas.

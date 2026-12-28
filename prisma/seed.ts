@@ -48,18 +48,18 @@ async function main() {
   await db.user.deleteMany();
 
   console.log("Usuarios…");
-  const pwd = await bcrypt.hash("Prestia2026", 10);
-  const admin = await db.user.create({ data: { name: "Andrea Salinas", email: "admin@prestia.pe", passwordHash: pwd, role: "admin" } });
-  const asesor1 = await db.user.create({ data: { name: "Marco Villanueva", email: "asesor@prestia.pe", passwordHash: pwd, role: "asesor" } });
-  const asesor2 = await db.user.create({ data: { name: "Claudia Ríos", email: "claudia@prestia.pe", passwordHash: pwd, role: "asesor" } });
-  const analista = await db.user.create({ data: { name: "Bruno Herrera", email: "analista@prestia.pe", passwordHash: pwd, role: "analista" } });
-  const cobranza = await db.user.create({ data: { name: "Silvia Ortega", email: "cobranza@prestia.pe", passwordHash: pwd, role: "cobranza" } });
-  await db.user.create({ data: { name: "Rosa Méndez", email: "caja@prestia.pe", passwordHash: pwd, role: "caja" } });
+  const pwd = await bcrypt.hash("Fintech2026", 10);
+  const admin = await db.user.create({ data: { name: "Andrea Salinas", email: "admin@fintech.pe", passwordHash: pwd, role: "admin" } });
+  const asesor1 = await db.user.create({ data: { name: "Marco Villanueva", email: "asesor@fintech.pe", passwordHash: pwd, role: "asesor" } });
+  const asesor2 = await db.user.create({ data: { name: "Claudia Ríos", email: "claudia@fintech.pe", passwordHash: pwd, role: "asesor" } });
+  const analista = await db.user.create({ data: { name: "Bruno Herrera", email: "analista@fintech.pe", passwordHash: pwd, role: "analista" } });
+  const cobranza = await db.user.create({ data: { name: "Silvia Ortega", email: "cobranza@fintech.pe", passwordHash: pwd, role: "cobranza" } });
+  await db.user.create({ data: { name: "Rosa Méndez", email: "caja@fintech.pe", passwordHash: pwd, role: "caja" } });
   const sellers = [asesor1, asesor2];
 
   console.log("Configuración…");
   const settings: Record<string, string> = {
-    company_name: "MIMO",
+    company_name: "Fintech",
     company_ruc: "20612345678",
     min_amount: "100",
     max_amount: "1000",
@@ -95,7 +95,7 @@ async function main() {
       { name: "Mora temprana (1 día)", trigger: "cuota_vencida", config: JSON.stringify({ days: 1 }), templateId: tVencida.id },
       { name: "Mora (7 días)", trigger: "cuota_vencida", config: JSON.stringify({ days: 7 }), templateId: tVencida.id, active: false },
       { name: "Confirmación de pago", trigger: "pago_recibido", templateId: tPago.id },
-      { name: "Respuesta: medios de pago", description: "Responde automáticamente cuando preguntan cómo pagar", trigger: "mensaje_entrante", config: JSON.stringify({ keywords: ["cuenta", "yape", "plin", "pagar"] }), message: "Hola {nombre}, puedes pagar por Yape o Plin al 987 654 321 (Prestia SAC) o por transferencia a la cuenta BCP 191-2345678-0-12. Envíanos la constancia por aquí." },
+      { name: "Respuesta: medios de pago", description: "Responde automáticamente cuando preguntan cómo pagar", trigger: "mensaje_entrante", config: JSON.stringify({ keywords: ["cuenta", "yape", "plin", "pagar"] }), message: "Hola {nombre}, puedes pagar por Yape o Plin al 987 654 321 (Fintech SAC) o por transferencia a la cuenta BCP 191-2345678-0-12. Envíanos la constancia por aquí." },
     ],
   });
 
@@ -409,7 +409,7 @@ async function main() {
   });
 
   console.log(`Listo: ${clientSeq} clientes, ${loanSeq} préstamos, ${leadSeq} leads.`);
-  console.log("Acceso: admin@prestia.pe / Prestia2026");
+  console.log("Acceso: admin@fintech.pe / Fintech2026");
 }
 
 main()

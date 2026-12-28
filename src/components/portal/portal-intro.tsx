@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 
 /**
- * Animación breve de bienvenida al cargar el portal público de MIMO (~650 ms).
+ * Animación breve de bienvenida al cargar el portal público de Fintech (~650 ms).
  * Se desvanece automáticamente y no bloquea la interacción tras finalizar.
  */
 export function PortalIntro() {
@@ -34,11 +34,11 @@ export function PortalIntro() {
       )}
     >
       <div className="flex flex-col items-center gap-3">
-        <div className="bg-mimo-hero-gradient flex h-14 w-14 animate-bounce items-center justify-center rounded-2xl text-[24px] font-bold text-white shadow-lg">
-          m
+        <div className="bg-fintech-hero-gradient flex h-14 w-14 animate-bounce items-center justify-center rounded-2xl text-[24px] font-bold text-white shadow-lg">
+          F
         </div>
-        <div className="text-mimo-gradient text-[15px] font-semibold tracking-tight">
-          ¡Llegó MIMO!
+        <div className="text-fintech-gradient text-[15px] font-semibold tracking-tight">
+          Fintech
         </div>
       </div>
     </div>

@@ -558,13 +558,13 @@ export async function suggestWhatsappReply(ctx: {
 
   const historyText = ctx.history
     .slice(-10)
-    .map((m) => `${m.direction === "in" ? "Cliente" : "MIMO"}: ${m.body}`)
+    .map((m) => `${m.direction === "in" ? "Cliente" : "Fintech"}: ${m.body}`)
     .join("\n");
 
   const res = await callAiJson<Omit<WhatsappSuggestion, "mode">>(
     [
       {
-        text: `Eres MIMO, el asistente de atención por WhatsApp de MIMO (fintech de préstamos en Perú).
+        text: `Eres Fintech, el asistente de atención por WhatsApp de Fintech (fintech de préstamos en Perú).
 Responde con calidez, claridad y brevedad (máx 350 caracteres), en español de Perú, sin inventar montos ni fechas fuera del contexto.
 Contexto del cliente/lead: ${contextJson}
 Historial reciente:
@@ -601,7 +601,7 @@ Reglas:
 
   if (/asesor|humano|persona|reclamo|queja|problema|ayuda/.test(t)) {
     return {
-      reply: `Hola ${firstName}, ya derivé tu consulta a un asesor de MIMO para atenderte personalmente en unos minutos.`,
+      reply: `Hola ${firstName}, ya derivé tu consulta a un asesor de Fintech para atenderte personalmente en unos minutos.`,
       intent: "reclamo",
       escalateToHuman: true,
       mode: "local",
@@ -654,7 +654,7 @@ Reglas:
   }
 
   return {
-    reply: `Hola ${firstName}, gracias por escribir a MIMO. ¿En qué podemos ayudarte hoy? Puedes consultar tu préstamo en ${ctx.appUrl}/cuenta o reportar un pago en ${ctx.appUrl}/pagar.`,
+    reply: `Hola ${firstName}, gracias por escribir a Fintech. ¿En qué podemos ayudarte hoy? Puedes consultar tu préstamo en ${ctx.appUrl}/cuenta o reportar un pago en ${ctx.appUrl}/pagar.`,
     intent: "otro",
     escalateToHuman: false,
     mode: "local",
@@ -684,7 +684,7 @@ export async function analyzeLeadWithAi(input: {
   const res = await callAiJson<Omit<LeadAiBrief, "mode">>(
     [
       {
-        text: `Eres analista de riesgo crediticio (ARM) de MIMO en Perú (montos S/ 100 a S/ 1,000, primer préstamo máx S/ 400).
+        text: `Eres analista de riesgo crediticio (ARM) de Fintech en Perú (montos S/ 100 a S/ 1,000, primer préstamo máx S/ 400).
 Evalúa este lead: ${JSON.stringify(input)}.
 Devuelve ÚNICAMENTE un JSON:
 {
@@ -768,7 +768,7 @@ export async function analyzeClientWithAi(input: {
   const res = await callAiJson<Omit<ClientAiBrief, "mode">>(
     [
       {
-        text: `Eres gestor de riesgo y cobranzas (ARM/CRM) de MIMO en Perú (montos S/ 100 a S/ 1,000).
+        text: `Eres gestor de riesgo y cobranzas (ARM/CRM) de Fintech en Perú (montos S/ 100 a S/ 1,000).
 Evalúa este cliente: ${JSON.stringify(input)}.
 Devuelve ÚNICAMENTE un JSON:
 {

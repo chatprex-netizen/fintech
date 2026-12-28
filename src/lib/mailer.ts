@@ -53,7 +53,7 @@ export async function resolveSmtpConfig(): Promise<SmtpConfig> {
   const from =
     s.smtp_from?.trim() ||
     process.env.SMTP_FROM?.trim() ||
-    (user ? `MIMO <${user}>` : "MIMO <no-reply@mimo.pe>");
+    (user ? `Fintech <${user}>` : "Fintech <no-reply@fintech.pe>");
 
   const source: SmtpConfig["source"] =
     dbPass ? "db" : envPass && envHost ? "env" : host && user && pass ? "db" : "none";
@@ -91,7 +91,7 @@ export async function sendEmail(params: {
 
   const cfg = await resolveSmtpConfig();
   if (!cfg.configured) {
-    console.info(`[MIMO Mail Mock] Para: ${to} | Asunto: ${params.subject}`);
+    console.info(`[Fintech Mail Mock] Para: ${to} | Asunto: ${params.subject}`);
     return { ok: true, mock: true };
   }
 
@@ -136,12 +136,12 @@ export async function testSmtpConnection(toEmail?: string): Promise<{ ok: boolea
       await transporter.sendMail({
         from: cfg.from,
         to: toEmail,
-        subject: "Prueba de correo MIMO",
-        text: "Tu servidor SMTP en MIMO está configurado correctamente.",
-        html: renderMimoEmailHtml({
+        subject: "Prueba de correo Fintech",
+        text: "Tu servidor SMTP en Fintech está configurado correctamente.",
+        html: renderFintechEmailHtml({
           title: "Conexión SMTP exitosa",
           greeting: "Hola,",
-          bodyLines: ["Tu servidor de correo SMTP en MIMO está funcionando correctamente."],
+          bodyLines: ["Tu servidor de correo SMTP en Fintech está funcionando correctamente."],
         }),
       });
     }
@@ -151,7 +151,7 @@ export async function testSmtpConnection(toEmail?: string): Promise<{ ok: boolea
   }
 }
 
-export function renderMimoEmailHtml(opts: {
+export function renderFintechEmailHtml(opts: {
   title: string;
   greeting: string;
   bodyLines: string[];
@@ -190,8 +190,8 @@ export function renderMimoEmailHtml(opts: {
 <body style="margin:0;padding:24px 12px;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
   <div style="max-width:540px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e4e4e7;">
     <div style="padding:20px 24px;background:linear-gradient(135deg,#833AB4 0%,#FD1D1D 52%,#FCB045 100%);color:#ffffff;">
-      <div style="font-size:18px;font-weight:700;letter-spacing:-0.02em;">MIMO</div>
-      <div style="font-size:12px;opacity:0.9;">Tu amigo de confianza · #LlegóMIMO</div>
+      <div style="font-size:18px;font-weight:700;letter-spacing:-0.02em;">Fintech</div>
+      <div style="font-size:12px;opacity:0.9;">Tu amigo de confianza · #Fintech</div>
     </div>
     <div style="padding:24px;">
       <h1 style="margin:0 0 12px 0;font-size:19px;font-weight:700;color:#18181b;">${opts.title}</h1>
@@ -200,7 +200,7 @@ export function renderMimoEmailHtml(opts: {
       ${highlights}
       ${cta}
       <p style="margin:20px 0 0 0;color:#71717a;font-size:12px;line-height:1.5;">
-        ${opts.footerNote ?? "MIMO nunca te pedirá adelantos, comisiones previas ni depósitos de verificación."}
+        ${opts.footerNote ?? "Fintech nunca te pedirá adelantos, comisiones previas ni depósitos de verificación."}
       </p>
     </div>
   </div>

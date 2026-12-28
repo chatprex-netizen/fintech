@@ -492,7 +492,7 @@ export function TreasuryView({
                 <THead>
                   <Th>Línea del extracto</Th>
                   <Th>Monto</Th>
-                  <Th>Cruce en Prestia</Th>
+                  <Th>Cruce en Fintech</Th>
                 </THead>
                 <TBody>
                   {reconcileResult.results.map((r, i) => (

@@ -5,7 +5,7 @@ import { PortalFooter, PortalHeader } from "@/components/portal/portal-chrome";
 
 export const metadata: Metadata = {
   title: "Política de privacidad",
-  description: "Política de privacidad y tratamiento de datos personales de Prestia conforme a la Ley N.º 29733.",
+  description: "Política de privacidad y tratamiento de datos personales de Fintech conforme a la Ley N.º 29733.",
 };
 
 export default function PrivacidadPage() {
@@ -35,7 +35,7 @@ export default function PrivacidadPage() {
           <section className="space-y-2">
             <h2 className="text-[15px] font-semibold text-zinc-900">1. Responsable del tratamiento</h2>
             <p>
-              Prestia es responsable del tratamiento de los datos personales que recopila a través de su portal web y
+              Fintech es responsable del tratamiento de los datos personales que recopila a través de su portal web y
               su canal oficial de WhatsApp, comprometiéndose a proteger su confidencialidad, integridad y disponibilidad.
             </p>
           </section>

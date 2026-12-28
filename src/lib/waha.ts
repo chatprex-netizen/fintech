@@ -116,7 +116,7 @@ export async function assertWahaAllowedRecipient(
         return {
           allowed: false,
           reason:
-            "Envío restringido por seguridad WAHA: el número no está guardado como contacto en MIMO ni en la agenda del teléfono.",
+            "Envío restringido por seguridad WAHA: el número no está guardado como contacto en Fintech ni en la agenda del teléfono.",
         };
       }
     }

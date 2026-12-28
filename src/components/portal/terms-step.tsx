@@ -128,7 +128,7 @@ export function TermsStep({
         <Checkbox
           checked={marketingAccepted}
           onChange={(v) => onChange({ marketingAccepted: v })}
-          label="Deseo recibir promociones y novedades de Prestia (opcional)."
+          label="Deseo recibir promociones y novedades de Fintech (opcional)."
         />
       </div>
     </div>

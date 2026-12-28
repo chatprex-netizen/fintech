@@ -101,7 +101,7 @@ export default async function CuentaPage() {
     ),
     isClient: Boolean(client),
     paymentAccounts: {
-      companyName: settings.company_name || "Prestia",
+      companyName: settings.company_name || "Fintech",
       yape: settings.payment_yape || "999 888 777",
       plin: settings.payment_plin || "999 888 777",
       bank: settings.payment_bank || "BCP Soles 193-1234567-0-01",

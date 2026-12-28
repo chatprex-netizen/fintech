@@ -1,4 +1,4 @@
-import { renderMimoEmailHtml, sendEmail } from "./mailer";
+import { renderFintechEmailHtml, sendEmail } from "./mailer";
 import { sendText } from "./messaging";
 import { date, money } from "./format";
 
@@ -62,12 +62,12 @@ export async function notifyRegistrationConfirm(input: {
     phone: input.phone,
     leadId: input.leadId,
     clientId: input.clientId,
-    subject: "Confirma tu correo para ingresar a MIMO",
-    html: renderMimoEmailHtml({
-      title: "¡Bienvenido a MIMO! Confirma tu correo",
+    subject: "Confirma tu correo para ingresar a Fintech",
+    html: renderFintechEmailHtml({
+      title: "¡Bienvenido a Fintech! Confirma tu correo",
       greeting: `¡Hola, ${input.firstName}!`,
       bodyLines: [
-        "Recibimos tu registro en MIMO. Por seguridad y para habilitar el ingreso a tu cuenta, confirma tu correo electrónico haciendo clic en el botón:",
+        "Recibimos tu registro en Fintech. Por seguridad y para habilitar el ingreso a tu cuenta, confirma tu correo electrónico haciendo clic en el botón:",
       ],
       highlightBox: input.loanCodeOrLeadCode
         ? [{ label: "Solicitud", value: input.loanCodeOrLeadCode }]
@@ -76,8 +76,8 @@ export async function notifyRegistrationConfirm(input: {
       ctaUrl: confirmUrl,
       footerNote: "Este enlace expira en 24 horas. Si no solicitaste este registro, puedes ignorar este mensaje.",
     }),
-    emailText: `Hola ${input.firstName}, confirma tu correo en MIMO para habilitar tu acceso: ${confirmUrl}`,
-    whatsappText: `¡Hola ${input.firstName}! Soy MIMO. Recibimos tu registro${input.loanCodeOrLeadCode ? ` (${input.loanCodeOrLeadCode})` : ""}. Te enviamos un correo a ${input.email} con el enlace para confirmar tu cuenta y habilitar tu ingreso en ${appUrl}/cuenta.`,
+    emailText: `Hola ${input.firstName}, confirma tu correo en Fintech para habilitar tu acceso: ${confirmUrl}`,
+    whatsappText: `¡Hola ${input.firstName}! Soy Fintech. Recibimos tu registro${input.loanCodeOrLeadCode ? ` (${input.loanCodeOrLeadCode})` : ""}. Te enviamos un correo a ${input.email} con el enlace para confirmar tu cuenta y habilitar tu ingreso en ${appUrl}/cuenta.`,
   });
 }
 
@@ -95,8 +95,8 @@ export async function notifyLeadReceived(input: {
     email: input.email,
     phone: input.phone,
     leadId: input.leadId,
-    subject: `MIMO · Solicitud ${input.leadCode} recibida`,
-    html: renderMimoEmailHtml({
+    subject: `Fintech · Solicitud ${input.leadCode} recibida`,
+    html: renderFintechEmailHtml({
       title: "¡Recibimos tu solicitud de crédito!",
       greeting: `¡Hola, ${input.firstName}!`,
       bodyLines: [
@@ -130,8 +130,8 @@ export async function notifyCreditApproved(input: {
     phone: input.phone,
     leadId: input.leadId,
     clientId: input.clientId,
-    subject: "¡Buenas noticias! Tu préstamo MIMO fue aprobado",
-    html: renderMimoEmailHtml({
+    subject: "¡Buenas noticias! Tu préstamo Fintech fue aprobado",
+    html: renderFintechEmailHtml({
       title: "¡Tu préstamo fue aprobado!",
       greeting: `¡Felicidades, ${input.firstName}!`,
       bodyLines: [
@@ -141,8 +141,8 @@ export async function notifyCreditApproved(input: {
       ctaLabel: "Ingresar a Mi cuenta",
       ctaUrl: `${appUrl}/cuenta`,
     }),
-    emailText: `¡Buenas noticias ${input.firstName}! Tu préstamo MIMO por ${money(input.amount)} fue aprobado. Ingresa a ${appUrl}/cuenta.`,
-    whatsappText: `¡Buenas noticias, ${input.firstName}! Tu préstamo MIMO por ${money(input.amount)} fue aprobado. También te enviamos la confirmación a tu correo ${input.email || ""}.`,
+    emailText: `¡Buenas noticias ${input.firstName}! Tu préstamo Fintech por ${money(input.amount)} fue aprobado. Ingresa a ${appUrl}/cuenta.`,
+    whatsappText: `¡Buenas noticias, ${input.firstName}! Tu préstamo Fintech por ${money(input.amount)} fue aprobado. También te enviamos la confirmación a tu correo ${input.email || ""}.`,
   });
 }
 
@@ -165,11 +165,11 @@ export async function notifyLoanDisbursed(input: {
     phone: input.phone,
     clientId: input.clientId,
     subject: `¡Listo! Desembolsamos tu préstamo ${input.loanCode}`,
-    html: renderMimoEmailHtml({
+    html: renderFintechEmailHtml({
       title: "¡Listo! Tu dinero está en camino",
       greeting: `¡Hola, ${input.firstName}!`,
       bodyLines: [
-        "Realizamos el desembolso de tu préstamo MIMO. Recuerda pagar a tiempo para desbloquear montos mayores en tu próximo nivel.",
+        "Realizamos el desembolso de tu préstamo Fintech. Recuerda pagar a tiempo para desbloquear montos mayores en tu próximo nivel.",
       ],
       highlightBox: [
         { label: "Préstamo", value: input.loanCode },
@@ -204,13 +204,13 @@ export async function notifyPaymentConfirmed(input: {
     clientId: input.clientId,
     subject: paidOff
       ? `¡Excelente! Préstamo ${input.loanCode} cancelado`
-      : `MIMO · Pago confirmado en ${input.loanCode}`,
-    html: renderMimoEmailHtml({
+      : `Fintech · Pago confirmado en ${input.loanCode}`,
+    html: renderFintechEmailHtml({
       title: paidOff ? "¡Excelente! Cumpliste al 100 %" : "Pago verificado correctamente",
       greeting: `¡Gracias, ${input.firstName}!`,
       bodyLines: [
         paidOff
-          ? "¡Excelente! Cumpliste y cancelaste tu préstamo por completo. Sigues construyendo tu historial en MIMO."
+          ? "¡Excelente! Cumpliste y cancelaste tu préstamo por completo. Sigues construyendo tu historial en Fintech."
           : "Registramos y verificamos tu pago en nuestro sistema.",
       ],
       highlightBox: [
@@ -218,7 +218,7 @@ export async function notifyPaymentConfirmed(input: {
         { label: "Monto abonado", value: money(input.amount) },
         { label: "Saldo pendiente", value: money(Math.max(0, input.remainingBalance)) },
       ],
-      ctaLabel: "Ver mi historial en MIMO",
+      ctaLabel: "Ver mi historial en Fintech",
       ctaUrl: `${appUrl}/cuenta`,
     }),
     emailText: `Gracias ${input.firstName}, confirmamos tu pago de ${money(input.amount)} en ${input.loanCode}. Saldo pendiente: ${money(Math.max(0, input.remainingBalance))}.`,

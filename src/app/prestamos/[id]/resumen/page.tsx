@@ -30,7 +30,7 @@ export default async function LoanSummaryPage({ params }: { params: Promise<{ id
   }
 
   const settings = await getSettings();
-  const companyName = settings.company_name || "Prestia";
+  const companyName = settings.company_name || "Fintech";
   const companyRuc = settings.company_ruc || "";
   const totalInterest = loan.schedule.reduce((s, r) => s + r.interest, 0);
   const igvTotal = Math.round((totalInterest + loan.fee) * loan.igvRate * 100) / 100;

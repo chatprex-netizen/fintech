@@ -2,7 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-export const CLIENT_COOKIE = "prestia_client_session";
+export const CLIENT_COOKIE = "fintech_client_session";
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 días
 
 export type ClientSession = {

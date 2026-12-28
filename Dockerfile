@@ -18,7 +18,7 @@ RUN npx prisma generate
 
 # Variables dummy solo para la compilación estática (las reales se inyectan en runtime)
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV DATABASE_URL="postgresql://user:pass@localhost:5432/mimo"
+ENV DATABASE_URL="postgresql://user:pass@localhost:5432/fintech"
 ENV AUTH_SECRET="build-time-placeholder-secret-at-least-32-chars"
 RUN npm run build
 

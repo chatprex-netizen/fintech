@@ -88,17 +88,17 @@ export function Sidebar({ user, counts }: { user: SessionUser; counts: Counts })
         <Link
           href="/app"
           onClick={() => setOpen(false)}
-          className="bg-mimo-hero-gradient flex items-center gap-2.5 rounded-xl px-3 py-2 text-white shadow-sm transition-opacity hover:opacity-95"
+          className="bg-fintech-hero-gradient flex items-center gap-2.5 rounded-xl px-3 py-2 text-white shadow-sm transition-opacity hover:opacity-95"
         >
           <Image
-            src="/images/mimo-hero.png"
-            alt="MIMO"
+            src="/images/fintech-hero.png"
+            alt="Fintech"
             width={40}
             height={28}
             className="h-8 w-8 shrink-0 rounded-lg bg-white/15 object-contain p-0.5"
           />
           <div className="min-w-0 leading-tight">
-            <div className="text-[14.5px] font-bold tracking-tight">MIMO</div>
+            <div className="text-[14.5px] font-bold tracking-tight">Fintech</div>
             <div className="text-[10.5px] text-white/85">Backoffice</div>
           </div>
         </Link>
@@ -193,7 +193,7 @@ export function Logo({ className }: { className?: string }) {
   return (
     <Link href="/app" className={cn("flex items-center gap-2", className)}>
       <span className="bg-brand-gradient flex h-7 w-7 items-center justify-center rounded-lg text-[13px] font-semibold text-white">m</span>
-      <span className="text-[15px] font-semibold tracking-tight text-zinc-900">MIMO</span>
+      <span className="text-[15px] font-semibold tracking-tight text-zinc-900">Fintech</span>
     </Link>
   );
 }

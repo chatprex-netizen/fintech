@@ -1,4 +1,4 @@
-# Prestia
+# Fintech
 
 Plataforma de préstamos online: portal público de captación con verificación de identidad, CRM, cartera, cobranzas, mensajería por WhatsApp (Meta Cloud API) con automatizaciones, e indicadores.
 
@@ -12,9 +12,9 @@ npm run dev
 ```
 
 - Portal público: http://localhost:3000
-- Backoffice: http://localhost:3000/app (admin@prestia.pe / Prestia2026)
+- Backoffice: http://localhost:3000/app (admin@fintech.pe / Prestia2026)
 
-Otros usuarios demo (misma contraseña): asesor@prestia.pe, analista@prestia.pe, cobranza@prestia.pe.
+Otros usuarios demo (misma contraseña): asesor@fintech.pe, analista@fintech.pe, cobranza@fintech.pe.
 
 ## Módulos
 

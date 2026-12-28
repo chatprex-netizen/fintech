@@ -6,7 +6,7 @@ import { TermsContent } from "@/components/portal/terms-content";
 
 export const metadata: Metadata = {
   title: "Términos y condiciones",
-  description: "Términos y condiciones del servicio de préstamos personales de Prestia.",
+  description: "Términos y condiciones del servicio de préstamos personales de Fintech.",
 };
 
 export default function TerminosPage() {

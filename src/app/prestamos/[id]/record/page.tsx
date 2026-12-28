@@ -38,7 +38,7 @@ export default async function LoanPaymentRecordPage({ params }: { params: Promis
   }
 
   const settings = await getSettings();
-  const companyName = settings.company_name || "Prestia";
+  const companyName = settings.company_name || "Fintech";
   const companyRuc = settings.company_ruc || "";
 
   const now = startOfDay(new Date());

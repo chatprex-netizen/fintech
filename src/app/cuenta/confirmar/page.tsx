@@ -27,7 +27,7 @@ function ConfirmEmailContent() {
         if (res.ok && data.confirmed) {
           setStatus("ok");
           setName(data.name ?? null);
-          setMessage("Tu correo fue confirmado y tu acceso a MIMO ya está habilitado.");
+          setMessage("Tu correo fue confirmado y tu acceso a Fintech ya está habilitado.");
         } else {
           setStatus("error");
           setMessage(data.error || "No se pudo confirmar tu correo.");

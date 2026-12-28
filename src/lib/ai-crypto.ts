@@ -6,8 +6,8 @@ function getEncryptionKey(): Buffer {
   const secret =
     process.env.AUTH_SECRET?.trim() ||
     process.env.SESSION_SECRET?.trim() ||
-    "prestia-dev-fallback-secret-change-in-prod";
-  return createHash("sha256").update(`mimo-ai-key:${secret}`).digest();
+    "fintech-dev-fallback-secret-change-in-prod";
+  return createHash("sha256").update(`fintech-ai-key:${secret}`).digest();
 }
 
 export function encryptSecret(plain: string): string {

@@ -121,7 +121,7 @@ export function SettingsView({
   const [ttHandle, setTtHandle] = useState(integrations.social?.tiktok.handle ?? "");
   const [webEnabled, setWebEnabled] = useState(integrations.social?.chatweb.enabled ?? true);
   const [webWelcome, setWebWelcome] = useState(
-    integrations.social?.chatweb.welcome || "¡Hola! Soy MIMO. ¿Qué imprevisto resolvemos hoy?",
+    integrations.social?.chatweb.welcome || "¡Hola! En Fintech, ¿Qué imprevisto resolvemos hoy?",
   );
   const [socialTokenInputs, setSocialTokenInputs] = useState<Partial<Record<SocialChannelKey, string>>>({});
   const [savingSocial, setSavingSocial] = useState(false);
@@ -164,7 +164,7 @@ export function SettingsView({
   const teaCalculated = annualRate(temDecimal);
 
   // Empresa
-  const [companyName, setCompanyName] = useState(settings.company_name ?? "Prestia");
+  const [companyName, setCompanyName] = useState(settings.company_name ?? "Fintech");
   const [companyRuc, setCompanyRuc] = useState(settings.company_ruc ?? "");
   const [companyPhone, setCompanyPhone] = useState(settings.company_phone ?? "");
   const [companyEmail, setCompanyEmail] = useState(settings.company_email ?? "");
@@ -689,7 +689,7 @@ export function SettingsView({
                 <Input disabled={!canEdit} value={companyPhone} onChange={(e) => setCompanyPhone(e.target.value)} placeholder="+51 999 888 777" />
               </Field>
               <Field label="Correo de contacto">
-                <Input type="email" disabled={!canEdit} value={companyEmail} onChange={(e) => setCompanyEmail(e.target.value)} placeholder="hola@prestia.pe" />
+                <Input type="email" disabled={!canEdit} value={companyEmail} onChange={(e) => setCompanyEmail(e.target.value)} placeholder="hola@fintech.pe" />
               </Field>
               <Field label="Dirección" className="sm:col-span-2">
                 <Input disabled={!canEdit} value={companyAddress} onChange={(e) => setCompanyAddress(e.target.value)} placeholder="Av. Pardo y Aliaga 640, San Isidro, Lima" />
@@ -815,7 +815,7 @@ export function SettingsView({
                       <Input disabled={!canEdit || !wahaEnabled} value={wahaUrl} onChange={(e) => setWahaUrl(e.target.value)} placeholder="http://localhost:3001" />
                     </Field>
                     <Field label="WAHA API Key">
-                      <Input type="password" disabled={!canEdit || !wahaEnabled} value={wahaApiKey} onChange={(e) => setWahaApiKey(e.target.value)} placeholder="mimo-waha-secret-2026" />
+                      <Input type="password" disabled={!canEdit || !wahaEnabled} value={wahaApiKey} onChange={(e) => setWahaApiKey(e.target.value)} placeholder="fintech-waha-secret-2026" />
                     </Field>
                     <Field label="Sesión WAHA">
                       <Input disabled={!canEdit || !wahaEnabled} value={wahaSession} onChange={(e) => setWahaSession(e.target.value)} placeholder="default" />
@@ -982,7 +982,7 @@ export function SettingsView({
                 <Input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej. Lucía Paredes" />
               </Field>
               <Field label="Correo electrónico">
-                <Input required type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="lucia@prestia.pe" />
+                <Input required type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="lucia@fintech.pe" />
               </Field>
               <Field label="Rol">
                 <Select value={newRole} onChange={(e) => setNewRole(e.target.value as Role)}>
@@ -994,7 +994,7 @@ export function SettingsView({
                 </Select>
               </Field>
               <Field label="Contraseña temporal" hint="Mínimo 6 caracteres">
-                <Input required type="text" minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Prestia2026" />
+                <Input required type="text" minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Fintech2026" />
               </Field>
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="secondary" onClick={() => setUserModal(false)}>
@@ -1016,7 +1016,7 @@ export function SettingsView({
           <Card>
             <CardHeader
               title="Proveedor principal de IA de la aplicación"
-              description="Elige el proveedor y modelo por defecto que usará MIMO en toda la plataforma (OpenAI, Groq, Gemini, xAI Grok, DeepSeek, Kimi o compatible)."
+              description="Elige el proveedor y modelo por defecto que usará Fintech en toda la plataforma (OpenAI, Groq, Gemini, xAI Grok, DeepSeek, Kimi o compatible)."
               action={
                 <Badge tone="accent">
                   <Sparkles className="mr-1 h-3 w-3" />
@@ -1241,7 +1241,7 @@ export function SettingsView({
             <Card>
               <CardHeader
                 title="Redes Sociales y Canales Omnicanal"
-                description="Configura Facebook Messenger, Instagram DM, Telegram, TikTok y el Chat Web MIMO para gestionar todas las conversaciones en /app/conversaciones."
+                description="Configura Facebook Messenger, Instagram DM, Telegram, TikTok y el Chat Web Fintech para gestionar todas las conversaciones en /app/conversaciones."
                 action={
                   canEdit && (
                     <Button type="submit" size="sm" loading={savingSocial}>
@@ -1335,7 +1335,7 @@ export function SettingsView({
                         disabled={!canEdit}
                         value={igAccountId}
                         onChange={(e) => setIgAccountId(e.target.value)}
-                        placeholder="Ej. @mimo.peru"
+                        placeholder="Ej. @fintech.peru"
                       />
                     </Field>
                     <Field
@@ -1394,7 +1394,7 @@ export function SettingsView({
                         disabled={!canEdit}
                         value={tgUsername}
                         onChange={(e) => setTgUsername(e.target.value)}
-                        placeholder="Ej. @MimoPeruBot"
+                        placeholder="Ej. @FintechPeruBot"
                       />
                     </Field>
                     <Field
@@ -1433,7 +1433,7 @@ export function SettingsView({
                   </div>
                 </div>
 
-                {/* TikTok + Chat Web MIMO */}
+                {/* TikTok + Chat Web Fintech */}
                 <div className="space-y-4">
                   <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-4">
                     <div className="flex items-center justify-between gap-2">
@@ -1449,7 +1449,7 @@ export function SettingsView({
                           disabled={!canEdit}
                           value={ttHandle}
                           onChange={(e) => setTtHandle(e.target.value)}
-                          placeholder="@mimo.pe"
+                          placeholder="@fintech.pe"
                         />
                       </Field>
                       <Field label="Access Token">
@@ -1467,7 +1467,7 @@ export function SettingsView({
                   <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <div className="text-[14px] font-semibold text-zinc-900">Chat Web MIMO (Portal Público)</div>
+                        <div className="text-[14px] font-semibold text-zinc-900">Chat Web Fintech (Portal Público)</div>
                         <div className="text-[12px] text-zinc-500">Widget flotante en vivo conectado a /app/conversaciones</div>
                       </div>
                       <Switch checked={webEnabled} disabled={!canEdit} onChange={setWebEnabled} />
@@ -1478,7 +1478,7 @@ export function SettingsView({
                           disabled={!canEdit}
                           value={webWelcome}
                           onChange={(e) => setWebWelcome(e.target.value)}
-                          placeholder="¡Hola! Soy MIMO. ¿Qué imprevisto resolvemos hoy?"
+                          placeholder="¡Hola! En Fintech, ¿Qué imprevisto resolvemos hoy?"
                         />
                       </Field>
                     </div>
@@ -1591,7 +1591,7 @@ export function SettingsView({
             <Card>
               <CardHeader
                 title="Correo electrónico SMTP (confirmación de registro y notificaciones)"
-                description="MIMO envía prioritariamente al correo del cliente la confirmación de acceso, aprobación de crédito, desembolsos y pagos, y adicionalmente notifica por WhatsApp."
+                description="Fintech envía prioritariamente al correo del cliente la confirmación de acceso, aprobación de crédito, desembolsos y pagos, y adicionalmente notifica por WhatsApp."
                 action={
                   <Badge tone={smtpStatus?.configured ? "success" : "warning"}>
                     {smtpStatus?.configured
@@ -1611,7 +1611,7 @@ export function SettingsView({
                   <Input disabled={!canEdit} type="number" value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} placeholder="587" />
                 </Field>
                 <Field label="Usuario SMTP">
-                  <Input disabled={!canEdit} value={smtpUser} onChange={(e) => setSmtpUser(e.target.value)} placeholder="notificaciones@mimo.pe" />
+                  <Input disabled={!canEdit} value={smtpUser} onChange={(e) => setSmtpUser(e.target.value)} placeholder="notificaciones@fintech.pe" />
                 </Field>
                 <Field
                   label="Contraseña / App Password"
@@ -1629,7 +1629,7 @@ export function SettingsView({
 
               <div className="mt-4 grid grid-cols-1 items-end gap-4 sm:grid-cols-3">
                 <Field label="Remitente (From)">
-                  <Input disabled={!canEdit} value={smtpFrom} onChange={(e) => setSmtpFrom(e.target.value)} placeholder="MIMO <no-reply@mimo.pe>" />
+                  <Input disabled={!canEdit} value={smtpFrom} onChange={(e) => setSmtpFrom(e.target.value)} placeholder="Fintech <no-reply@fintech.pe>" />
                 </Field>
                 <Field label="Correo para prueba de envío">
                   <Input disabled={!canEdit} type="email" value={smtpTestEmail} onChange={(e) => setSmtpTestEmail(e.target.value)} placeholder="tu-correo@ejemplo.com" />

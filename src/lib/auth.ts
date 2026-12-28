@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import type { Role } from "./constants";
 import { can, type Permission } from "./permissions";
 
-export const SESSION_COOKIE = "prestia_session";
+export const SESSION_COOKIE = "fintech_session";
 const MAX_AGE = 60 * 60 * 12; // 12 h
 
 export type SessionUser = {

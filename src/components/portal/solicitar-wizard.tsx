@@ -27,7 +27,7 @@ import {
   type OcrExtractedData,
 } from "./image-utils";
 
-const STORAGE_KEY = "prestia_solicitar_v1";
+const STORAGE_KEY = "fintech_solicitar_v1";
 const TOTAL_STEPS = 7;
 const STEP_LABELS = [
   "Préstamo",
@@ -504,7 +504,7 @@ export function SolicitarWizard({
               <CheckCircle2 className="h-6 w-6" strokeWidth={1.75} />
             </div>
             <h1 className="mt-4 text-[22px] font-semibold tracking-tight text-zinc-900">
-              ¡Solicitud recibida! MIMO está contigo
+              ¡Solicitud recibida! Fintech está contigo
             </h1>
             <p className="mt-2 text-[14px] text-zinc-600">
               Tu código de seguimiento es{" "}

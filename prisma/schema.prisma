@@ -1,4 +1,4 @@
-// Prestia — modelo de datos
+// Fintech — modelo de datos
 // SQLite en local. Para producción cambia provider a "postgresql".
 // Los enums se guardan como String (SQLite no soporta enums); los valores válidos
 // están documentados en cada campo y centralizados en src/lib/constants.ts
