@@ -2,7 +2,7 @@
 set -e
 
 echo "[Fintech] Sincronizando tablas en la base de datos..."
-npx prisma db push --skip-generate
+node ./node_modules/prisma/build/index.js db push --skip-generate
 
 if [ "${AUTO_BOOTSTRAP:-true}" = "true" ]; then
   echo "[Fintech] Verificando inicialización de datos base..."
