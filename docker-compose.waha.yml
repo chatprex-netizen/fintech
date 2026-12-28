@@ -1,0 +1,22 @@
+# Servicio opcional WAHA (WhatsApp HTTP API vía teléfono propio / QR)
+# Uso: docker compose -f docker-compose.waha.yml up -d
+# Luego abre http://localhost:3001/dashboard para escanear el código QR de tu teléfono.
+services:
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: mimo_waha
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      - WHATSAPP_DEFAULT_ENGINE=WEBJS
+      - WHATSAPP_API_KEY=mimo-waha-secret-2026
+      - WHATSAPP_HOOK_URL=http://host.docker.internal:3000/api/waha/webhook
+      - WHATSAPP_HOOK_EVENTS=message
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - waha_sessions:/app/.sessions
+
+volumes:
+  waha_sessions:

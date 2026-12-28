@@ -1,0 +1,167 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Principios visuales
+  - Superficies planas: sin sombras; la jerarquía se logra con fondo (zinc-50 vs blanco) y espacio.
+  - Bordes solo como divisores finos (zinc-100) cuando son imprescindibles.
+  - Texto en tipo oración; nunca mayúsculas sostenidas ni tracking ancho.
+  - Un único color de acento.
+*/
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-white text-zinc-900;
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    @apply bg-accent-100 text-zinc-900;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+@layer components {
+  .surface {
+    @apply rounded-xl bg-white;
+  }
+  .muted {
+    @apply text-zinc-500;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #e4e4e7 transparent;
+  }
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-accent-500/30;
+  }
+  .bg-brand-gradient {
+    background: linear-gradient(135deg, #833AB4 0%, #FD1D1D 52%, #FCB045 100%);
+  }
+  .bg-brand-gradient-pill {
+    background: linear-gradient(90deg, #833AB4 0%, #FD1D1D 50%, #FCB045 100%);
+    box-shadow: 0 6px 20px -6px rgba(253, 29, 29, 0.45);
+  }
+  .bg-brand-soft {
+    background: linear-gradient(135deg, rgba(131, 58, 180, 0.08) 0%, rgba(253, 29, 29, 0.06) 50%, rgba(252, 176, 69, 0.1) 100%);
+  }
+  .bg-mimo-hero-gradient {
+    background: linear-gradient(135deg, #833AB4 0%, #FD1D1D 50%, #FCB045 100%);
+    background-size: 200% 200%;
+    animation: gradient-shift 10s ease infinite;
+  }
+  .text-mimo-gradient {
+    background: linear-gradient(90deg, #833AB4 0%, #FD1D1D 50%, #FCB045 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+@layer utilities {
+  .animate-in {
+    animation: fade-in 160ms ease-out;
+  }
+  .slide-in-right {
+    animation: slide-in-right 200ms ease-out;
+  }
+  .animate-fade-up {
+    animation: fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-fade-up-1 {
+    animation: fade-up 560ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  }
+  .animate-fade-up-2 {
+    animation: fade-up 580ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+  }
+  .animate-fade-up-3 {
+    animation: fade-up 600ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+  }
+  .animate-float-slow {
+    animation: float-slow 5.5s ease-in-out infinite;
+  }
+  .animate-blob-float {
+    animation: blob-float 11s ease-in-out infinite;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes blob-float {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-12px, 10px) scale(1.04);
+  }
+}
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+@keyframes slide-in-right {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-mimo-hero-gradient,
+  .animate-fade-up,
+  .animate-fade-up-1,
+  .animate-fade-up-2,
+  .animate-fade-up-3,
+  .animate-float-slow,
+  .animate-blob-float {
+    animation: none !important;
+  }
+}
