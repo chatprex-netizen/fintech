@@ -4,7 +4,8 @@ RUN apk add --no-cache openssl libc6-compat curl
 FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000 --maxsockets=5
+RUN --mount=type=cache,target=/root/.npm \
+  sh -c 'for i in 1 2 3; do npm ci --prefer-offline --no-audit --no-fund --maxsockets=2 --fetch-retries=5 --fetch-retry-mintimeout=15000 --fetch-retry-maxtimeout=60000 && exit 0; echo "Reintentando npm ci ($i/3)..."; sleep 5; done; exit 1'
 
 FROM base AS builder
 WORKDIR /app
