@@ -8,6 +8,11 @@ import { fireAutomation } from "@/lib/automations";
 import { recordAutoRiskAlert } from "@/lib/risk";
 
 const patchLeadSchema = z.object({
+  firstName: z.string().trim().min(2).max(80).optional(),
+  lastName: z.string().trim().min(2).max(80).optional(),
+  dni: z.string().trim().regex(/^\d{8}$/, "DNI debe tener 8 dígitos").optional(),
+  phone: z.string().trim().min(9).max(20).optional(),
+  email: z.string().trim().email("Correo inválido").nullable().optional().or(z.literal("")),
   stage: z.enum(["nuevo", "contactado", "evaluacion", "aprobado", "rechazado", "convertido"]).optional(),
   ownerId: z.string().nullable().optional(),
   lostReason: z.string().trim().max(500).nullable().optional(),
@@ -33,7 +38,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const parsed = await parseBody(req, patchLeadSchema);
   if ("error" in parsed) return parsed.error;
 
-  const { stage, ownerId, lostReason, followUpNote, reportToRisk, amount, installments, address, district, workplace, workAddress, workPhone } = parsed.data;
+  const { firstName, lastName, dni, phone, email, stage, ownerId, lostReason, followUpNote, reportToRisk, amount, installments, address, district, workplace, workAddress, workPhone } = parsed.data;
 
   // Aprobar o rechazar requiere rol analista, supervisor o admin
   if (stage && (stage === "aprobado" || stage === "rechazado") && stage !== existing.stage) {
@@ -47,6 +52,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
 
   const updateData: Record<string, unknown> = {};
+  if (firstName !== undefined) updateData.firstName = firstName;
+  if (lastName !== undefined) updateData.lastName = lastName;
+  if (dni !== undefined) updateData.dni = dni;
+  if (phone !== undefined) updateData.phone = phone;
+  if (email !== undefined) updateData.email = email || null;
   if (stage !== undefined) {
     updateData.stage = stage;
     if (stage !== "nuevo" && !existing.firstContactAt) {
@@ -123,4 +133,23 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
 
   return ok({ lead });
+}
+
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const user = await apiUser(["admin", "supervisor"]);
+  if (user instanceof Response) return user;
+
+  const { id } = await params;
+  const existing = await db.lead.findUnique({ where: { id } });
+  if (!existing) return fail("Lead no encontrado", 404);
+
+  await db.$transaction([
+    db.document.deleteMany({ where: { leadId: id } }),
+    db.task.deleteMany({ where: { leadId: id } }),
+    db.activity.deleteMany({ where: { leadId: id } }),
+    db.conversation.updateMany({ where: { leadId: id }, data: { leadId: null } }),
+    db.lead.delete({ where: { id } }),
+  ]);
+
+  return ok({ ok: true, deletedId: id });
 }

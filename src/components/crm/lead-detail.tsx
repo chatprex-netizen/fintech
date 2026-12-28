@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertTriangle, ArrowLeft, CheckCircle2, ExternalLink, FileCheck2, MessageCircle, ShieldCheck, Sparkles, UserPlus, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, ExternalLink, FileCheck2, MessageCircle, Pencil, ShieldCheck, Sparkles, Trash2, UserPlus, XCircle } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { EMPLOYMENT, FREQUENCIES, LEAD_APPROVAL_NOTES, LEAD_REJECTION_REASONS, LEAD_SOURCES, LEAD_STAGES, PURPOSES, RISK_SEVERITIES, stageLabel, stageTone } from "@/lib/constants";
 import type { InternalRiskSummary } from "@/lib/risk";
@@ -112,6 +112,14 @@ export function LeadDetail({
   const [approvePreset, setApprovePreset] = useState<string>(LEAD_APPROVAL_NOTES[0]);
   const [approveNote, setApproveNote] = useState("");
   const [editInfoOpen, setEditInfoOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [editFirstName, setEditFirstName] = useState(lead.firstName);
+  const [editLastName, setEditLastName] = useState(lead.lastName);
+  const [editDni, setEditDni] = useState(lead.dni);
+  const [editPhone, setEditPhone] = useState(lead.phone);
+  const [editEmail, setEditEmail] = useState(lead.email ?? "");
+  const [editAmount, setEditAmount] = useState(String(lead.amount));
+  const [editInstallments, setEditInstallments] = useState(String(lead.installments));
   const [editAddress, setEditAddress] = useState(lead.address ?? "");
   const [editDistrict, setEditDistrict] = useState(lead.district ?? "");
   const [editWorkplace, setEditWorkplace] = useState(lead.workplace ?? "");
@@ -189,6 +197,22 @@ export function LeadDetail({
   }
 
   const canApproveReject = userRole === "analista" || userRole === "supervisor" || userRole === "admin";
+  const canDeleteLead = userRole === "admin" || userRole === "supervisor";
+
+  async function deleteLead() {
+    setUpdating(true);
+    try {
+      await api(`/api/leads/${lead.id}`, { method: "DELETE" });
+      toast("Lead eliminado");
+      setDeleteOpen(false);
+      router.push("/app/leads");
+      router.refresh();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Error al eliminar lead", "error");
+    } finally {
+      setUpdating(false);
+    }
+  }
 
   async function updateLead(patch: {
     stage?: string;
@@ -196,6 +220,13 @@ export function LeadDetail({
     lostReason?: string;
     followUpNote?: string;
     reportToRisk?: boolean;
+    firstName?: string;
+    lastName?: string;
+    dni?: string;
+    phone?: string;
+    email?: string | null;
+    amount?: number;
+    installments?: number;
     address?: string | null;
     district?: string | null;
     workplace?: string | null;
@@ -394,6 +425,18 @@ export function LeadDetail({
                 ))}
               </Select>
             </div>
+
+            <Button size="sm" variant="secondary" onClick={() => setEditInfoOpen(true)}>
+              <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Editar
+            </Button>
+
+            {canDeleteLead && (
+              <Button size="sm" variant="danger" onClick={() => setDeleteOpen(true)}>
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Eliminar
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -732,11 +775,11 @@ export function LeadDetail({
         </div>
       </div>
 
-      {/* Modal Editar Domicilio y Datos Laborales */}
+      {/* Modal Editar Datos del Lead */}
       <Modal
         open={editInfoOpen}
         onClose={() => setEditInfoOpen(false)}
-        title="Editar domicilio y datos laborales"
+        title="Editar datos del lead"
         description={`${fullName(lead)} · ${lead.code}`}
         footer={
           <>
@@ -754,6 +797,13 @@ export function LeadDetail({
           onSubmit={async (e) => {
             e.preventDefault();
             await updateLead({
+              firstName: editFirstName.trim(),
+              lastName: editLastName.trim(),
+              dni: editDni.trim(),
+              phone: editPhone.trim(),
+              email: editEmail.trim() || null,
+              amount: Number(editAmount) || lead.amount,
+              installments: Number(editInstallments) || lead.installments,
               address: editAddress.trim() || null,
               district: editDistrict.trim() || null,
               workplace: editWorkplace.trim() || null,
@@ -764,6 +814,27 @@ export function LeadDetail({
           }}
           className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
         >
+          <Field label="Nombres">
+            <Input required value={editFirstName} onChange={(e) => setEditFirstName(e.target.value)} />
+          </Field>
+          <Field label="Apellidos">
+            <Input required value={editLastName} onChange={(e) => setEditLastName(e.target.value)} />
+          </Field>
+          <Field label="DNI">
+            <Input required value={editDni} onChange={(e) => setEditDni(e.target.value)} />
+          </Field>
+          <Field label="Teléfono / WhatsApp">
+            <Input required value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+          </Field>
+          <Field label="Correo electrónico" className="sm:col-span-2">
+            <Input type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
+          </Field>
+          <Field label="Monto solicitado (PEN)">
+            <Input type="number" min={50} step="10" required value={editAmount} onChange={(e) => setEditAmount(e.target.value)} />
+          </Field>
+          <Field label="Cuotas">
+            <Input type="number" min={1} max={36} required value={editInstallments} onChange={(e) => setEditInstallments(e.target.value)} />
+          </Field>
           <Field label="Dirección de domicilio">
             <Input value={editAddress} onChange={(e) => setEditAddress(e.target.value)} />
           </Field>
@@ -780,6 +851,28 @@ export function LeadDetail({
             <Input value={editWorkAddress} onChange={(e) => setEditWorkAddress(e.target.value)} />
           </Field>
         </form>
+      </Modal>
+
+      {/* Modal Eliminar Lead */}
+      <Modal
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title={`Eliminar lead ${lead.code}`}
+        description="Esta acción es permanente y eliminará el lead junto con sus documentos, tareas y actividad."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDeleteOpen(false)}>
+              Cancelar
+            </Button>
+            <Button variant="danger" loading={updating} onClick={deleteLead}>
+              Sí, eliminar lead
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13.5px] text-zinc-600">
+          ¿Confirmas que deseas eliminar permanentemente la solicitud de <strong>{fullName(lead)}</strong> ({lead.code})?
+        </p>
       </Modal>
 
       {/* Modal Aprobar */}

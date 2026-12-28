@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertTriangle, ArrowLeft, MessageCircle, Plus, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowLeft, MessageCircle, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { api } from "@/lib/api-client";
 import {
   COLLECTION_ACTION_TYPES,
   COLLECTION_RESULTS,
+  DISBURSEMENT_BANKS,
   EMPLOYMENT,
   FREQUENCIES,
   LOAN_STATUS,
@@ -48,6 +49,8 @@ export type ClientDetailData = {
   status: string;
   tags: string;
   ownerId: string | null;
+  disbursementBank: string | null;
+  disbursementAccount: string | null;
 };
 
 type ClientLoan = {
@@ -134,6 +137,7 @@ export function ClientDetail({
   tasks,
   documents,
   users,
+  userRole,
   riskSummary,
 }: {
   client: ClientDetailData;
@@ -145,6 +149,7 @@ export function ClientDetail({
   tasks: TaskItem[];
   documents: ClientDoc[];
   users: SimpleUser[];
+  userRole: string;
   riskSummary: InternalRiskSummary;
 }) {
   const router = useRouter();
@@ -181,7 +186,12 @@ export function ClientDetail({
   }
 
   const [savingData, setSavingData] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [form, setForm] = useState({
+    firstName: client.firstName,
+    lastName: client.lastName,
+    dni: client.dni,
     phone: client.phone,
     email: client.email ?? "",
     address: client.address ?? "",
@@ -191,6 +201,8 @@ export function ClientDetail({
     workplace: client.workplace ?? "",
     workAddress: client.workAddress ?? "",
     workPhone: client.workPhone ?? "",
+    disbursementBank: client.disbursementBank ?? "",
+    disbursementAccount: client.disbursementAccount ?? "",
     creditLimit: String(client.creditLimit),
     chargeAdminFee: client.chargeAdminFee,
     chargeIgv: client.chargeIgv,
@@ -200,6 +212,21 @@ export function ClientDetail({
     ownerId: client.ownerId ?? "",
   });
 
+  async function deleteClient() {
+    setDeleting(true);
+    try {
+      await api(`/api/clients/${client.id}`, { method: "DELETE" });
+      toast("Cliente eliminado");
+      setDeleteOpen(false);
+      router.push("/app/clientes");
+      router.refresh();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "No se pudo eliminar el cliente", "error");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   async function saveData(e: React.FormEvent) {
     e.preventDefault();
     setSavingData(true);
@@ -207,7 +234,10 @@ export function ClientDetail({
       await api(`/api/clients/${client.id}`, {
         method: "PATCH",
         json: {
-          phone: form.phone,
+          firstName: form.firstName.trim(),
+          lastName: form.lastName.trim(),
+          dni: form.dni.trim(),
+          phone: form.phone.trim(),
           email: form.email || null,
           address: form.address || null,
           district: form.district || null,
@@ -216,6 +246,8 @@ export function ClientDetail({
           workplace: form.workplace || null,
           workAddress: form.workAddress || null,
           workPhone: form.workPhone || null,
+          disbursementBank: form.disbursementBank || null,
+          disbursementAccount: form.disbursementAccount || null,
           creditLimit: Number(form.creditLimit) || 0,
           chargeAdminFee: form.chargeAdminFee,
           chargeIgv: form.chargeIgv,
@@ -291,7 +323,17 @@ export function ClientDetail({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => setTab("datos")}>
+              <Pencil className="h-4 w-4" strokeWidth={1.75} />
+              Editar datos
+            </Button>
+            {userRole === "admin" && (
+              <Button variant="danger" onClick={() => setDeleteOpen(true)}>
+                <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                Eliminar
+              </Button>
+            )}
             <Link href={`/app/conversaciones?phone=${encodeURIComponent(client.phone)}`}>
               <Button variant="secondary">
                 <MessageCircle className="h-4 w-4 text-accent-600" strokeWidth={1.75} />
@@ -562,11 +604,37 @@ export function ClientDetail({
 
         {tab === "datos" && (
           <form onSubmit={saveData} className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nombres">
+              <Input required value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} />
+            </Field>
+            <Field label="Apellidos">
+              <Input required value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
+            </Field>
+            <Field label="DNI">
+              <Input required value={form.dni} onChange={(e) => setForm({ ...form, dni: e.target.value })} />
+            </Field>
             <Field label="Teléfono">
               <Input required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             </Field>
             <Field label="Correo electrónico">
               <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </Field>
+            <Field label="Banco / Billetera de desembolso">
+              <Select value={form.disbursementBank} onChange={(e) => setForm({ ...form, disbursementBank: e.target.value })}>
+                <option value="">Sin especificar</option>
+                {DISBURSEMENT_BANKS.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Cuenta / CCI / Celular de desembolso" className="sm:col-span-2">
+              <Input
+                value={form.disbursementAccount}
+                onChange={(e) => setForm({ ...form, disbursementAccount: e.target.value })}
+                placeholder="Número de cuenta, CCI o celular Yape/Plin"
+              />
             </Field>
             <Field label="Dirección">
               <Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
@@ -682,6 +750,28 @@ export function ClientDetail({
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title={`Eliminar cliente ${client.code}`}
+        description="Esta acción es irreversible y eliminará al cliente junto con su historial."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDeleteOpen(false)}>
+              Cancelar
+            </Button>
+            <Button variant="danger" loading={deleting} onClick={deleteClient}>
+              Sí, eliminar cliente
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13.5px] text-zinc-600">
+          ¿Confirmas que deseas eliminar permanentemente a <strong>{fullName(client)}</strong> (DNI {client.dni})?
+          Si tiene préstamos vigentes o en mora, el sistema bloqueará la eliminación por seguridad.
+        </p>
       </Modal>
     </div>
   );

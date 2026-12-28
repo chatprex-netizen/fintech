@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertTriangle, ArrowLeft, Award, Ban, Calculator, CheckCircle2, Coins, FileText, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Award, Ban, Calculator, CheckCircle2, Coins, FileText, Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { DISBURSEMENT_BANKS, FREQUENCIES, INSTALLMENT_STATUS, LOAN_STATUS, PAYMENT_METHODS, PAYMENT_STATUS, RISK_SEVERITIES, type Tone } from "@/lib/constants";
 import type { InternalRiskSummary } from "@/lib/risk";
@@ -109,6 +109,15 @@ export function LoanDetail({
   const [confirmDisburseStep, setConfirmDisburseStep] = useState(false);
   const [authorizeOpen, setAuthorizeOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [editPrincipal, setEditPrincipal] = useState(String(loan.principal));
+  const [editFrequency, setEditFrequency] = useState(loan.frequency);
+  const [editInstallments, setEditInstallments] = useState(String(loan.installments));
+  const [editMonthlyRate, setEditMonthlyRate] = useState((loan.monthlyRate * 100).toFixed(2));
+  const [editFee, setEditFee] = useState(String(loan.fee));
+  const [editIgvPct, setEditIgvPct] = useState(String(Math.round(loan.igvRate * 100)));
+  const [editStartDate, setEditStartDate] = useState(loan.startDate.slice(0, 10));
   const [disbMethod, setDisbMethod] = useState(
     loan.client.disbursementBank === "Yape"
       ? "yape"
@@ -124,6 +133,8 @@ export function LoanDetail({
   const st = LOAN_STATUS[loan.status] ?? { label: loan.status, tone: "neutral" as Tone };
   const canDisburse = can(userRole, "loans:disburse");
   const canCancel = can(userRole, "loans:cancel");
+  const canEditLoan = ["admin", "supervisor", "analista"].includes(userRole) && loan.status === "pendiente";
+  const isAdmin = userRole === "admin";
   const isSupervisorOrAdmin = userRole === "admin" || userRole === "supervisor";
   const blockedByRisk = loan.requiresSupervisorApproval && !loan.supervisorApprovedAt;
   const canPay = can(userRole, "payments:register") && ["vigente", "en_mora"].includes(loan.status);
@@ -214,6 +225,47 @@ export function LoanDetail({
     }
   }
 
+  async function saveLoanEdit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await api(`/api/loans/${loan.id}`, {
+        method: "PATCH",
+        json: {
+          principal: Number(editPrincipal),
+          frequency: editFrequency,
+          installments: Number(editInstallments),
+          monthlyRate: (Number(editMonthlyRate) || 0) / 100,
+          fee: Math.max(0, Number(editFee) || 0),
+          igvRate: Math.max(0, (Number(editIgvPct) || 0) / 100),
+          startDate: editStartDate || undefined,
+        },
+      });
+      toast("Préstamo actualizado y cronograma recalculado");
+      setEditOpen(false);
+      router.refresh();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Error al editar préstamo", "error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function deleteLoan() {
+    setLoading(true);
+    try {
+      await api(`/api/loans/${loan.id}`, { method: "DELETE" });
+      toast("Préstamo eliminado");
+      setDeleteOpen(false);
+      router.push("/app/prestamos");
+      router.refresh();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Error al eliminar préstamo", "error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {(riskSummary.hasRisk || loan.requiresSupervisorApproval) && (
@@ -284,8 +336,14 @@ export function LoanDetail({
                 Récord de pago / PDF
               </Button>
             </Link>
-            {loan.status === "pendiente" && (canCancel || canDisburse || isSupervisorOrAdmin) && (
+            {loan.status === "pendiente" && (canEditLoan || canCancel || canDisburse || isSupervisorOrAdmin) && (
               <>
+                {canEditLoan && (
+                  <Button variant="secondary" loading={loading} onClick={() => setEditOpen(true)}>
+                    <Pencil className="h-4 w-4" strokeWidth={1.75} />
+                    Editar
+                  </Button>
+                )}
                 {canCancel && (
                   <Button variant="danger" loading={loading} onClick={() => setCancelOpen(true)}>
                     <Ban className="h-4 w-4" strokeWidth={1.75} />
@@ -327,6 +385,13 @@ export function LoanDetail({
                   Registrar pago
                 </Button>
               </>
+            )}
+
+            {isAdmin && (
+              <Button variant="danger" loading={loading} onClick={() => setDeleteOpen(true)}>
+                <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                Eliminar
+              </Button>
             )}
           </div>
         </div>
@@ -749,6 +814,114 @@ export function LoanDetail({
       >
         <p className="text-[13.5px] text-zinc-600">
           ¿Confirmas que deseas anular el préstamo {loan.code} de {loan.client.name}?
+        </p>
+      </Modal>
+
+      <Modal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title={`Editar préstamo ${loan.code}`}
+        description="Al guardar, se recalculará automáticamente el cronograma de cuotas."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEditOpen(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="edit-loan-form" loading={loading}>
+              Guardar cambios
+            </Button>
+          </>
+        }
+      >
+        <form id="edit-loan-form" onSubmit={saveLoanEdit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Capital (PEN)">
+            <Input
+              type="number"
+              min={50}
+              step="10"
+              required
+              value={editPrincipal}
+              onChange={(e) => setEditPrincipal(e.target.value)}
+            />
+          </Field>
+          <Field label="Frecuencia">
+            <Select value={editFrequency} onChange={(e) => setEditFrequency(e.target.value)}>
+              {Object.entries(FREQUENCIES).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="N.º de cuotas">
+            <Input
+              type="number"
+              min={1}
+              max={36}
+              required
+              value={editInstallments}
+              onChange={(e) => setEditInstallments(e.target.value)}
+            />
+          </Field>
+          <Field label="Tasa mensual (% TEM)">
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              step="0.01"
+              required
+              value={editMonthlyRate}
+              onChange={(e) => setEditMonthlyRate(e.target.value)}
+            />
+          </Field>
+          <Field label="Gastos adm. (PEN)">
+            <Input
+              type="number"
+              min={0}
+              step="1"
+              value={editFee}
+              onChange={(e) => setEditFee(e.target.value)}
+            />
+          </Field>
+          <Field label="IGV (%)">
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              step="1"
+              value={editIgvPct}
+              onChange={(e) => setEditIgvPct(e.target.value)}
+            />
+          </Field>
+          <Field label="Fecha de inicio" className="sm:col-span-2">
+            <Input
+              type="date"
+              value={editStartDate}
+              onChange={(e) => setEditStartDate(e.target.value)}
+            />
+          </Field>
+        </form>
+      </Modal>
+
+      <Modal
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title={`Eliminar préstamo ${loan.code}`}
+        description="Esta acción es irreversible y eliminará el préstamo, sus cuotas, pagos y movimientos asociados."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDeleteOpen(false)}>
+              Cancelar
+            </Button>
+            <Button variant="danger" loading={loading} onClick={deleteLoan}>
+              Sí, eliminar préstamo
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13.5px] text-zinc-600">
+          ¿Confirmas que deseas eliminar permanentemente el préstamo <strong>{loan.code}</strong> de{" "}
+          <strong>{loan.client.name}</strong> ({money(loan.principal)})?
         </p>
       </Modal>
     </div>

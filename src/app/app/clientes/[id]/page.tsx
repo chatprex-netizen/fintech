@@ -8,7 +8,7 @@ import { ClientDetail } from "@/components/crm/client-detail";
 export const dynamic = "force-dynamic";
 
 export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  const sessionUser = await requireUser();
   const { id } = await params;
 
   const [client, users] = await Promise.all([
@@ -101,6 +101,8 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         status: client.status,
         tags: client.tags,
         ownerId: client.ownerId,
+        disbursementBank: client.disbursementBank,
+        disbursementAccount: client.disbursementAccount,
       }}
       kpis={{
         balance,
@@ -160,6 +162,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         createdAt: d.createdAt.toISOString(),
       }))}
       users={users}
+      userRole={sessionUser.role}
       riskSummary={riskSummary}
     />
   );
