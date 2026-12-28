@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { fail, ok, parseBody } from "@/lib/http";
 import { dniSchema } from "@/lib/validation";
 import { setClientCookie } from "@/lib/client-auth";
+import { resolveSmtpConfig } from "@/lib/mailer";
 import { checkRateLimit, getClientIp } from "@/app/api/public/_lib/rate-limit";
 
 const loginSchema = z.object({
@@ -52,10 +53,13 @@ export async function POST(req: Request) {
   const emailVerified = Boolean(client?.emailVerifiedAt || lead?.emailVerifiedAt);
   const pendingEmailVerify = Boolean(client?.emailVerifyToken || lead?.emailVerifyToken);
   if (pendingEmailVerify && !emailVerified) {
-    return fail(
-      "Debes confirmar tu correo electrónico antes de ingresar. Revisa tu bandeja o reenvía el enlace de confirmación.",
-      403,
-    );
+    const smtp = await resolveSmtpConfig();
+    if (smtp.configured) {
+      return fail(
+        "Debes confirmar tu correo electrónico antes de ingresar. Revisa tu bandeja o reenvía el enlace de confirmación.",
+        403,
+      );
+    }
   }
 
   const name = client

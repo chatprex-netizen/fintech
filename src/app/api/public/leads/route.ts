@@ -14,6 +14,7 @@ import { getOrCreateConversation } from "@/lib/messaging";
 import { fireAutomation } from "@/lib/automations";
 import { notifyTeamViaWaha } from "@/lib/waha";
 import { notifyLeadReceived, notifyRegistrationConfirm } from "@/lib/notifications";
+import { resolveSmtpConfig } from "@/lib/mailer";
 import { checkRateLimit, getClientIp } from "../_lib/rate-limit";
 
 const leadFieldsSchema = z.object({
@@ -268,7 +269,9 @@ export async function POST(req: Request) {
   const userAgent = req.headers.get("user-agent")?.slice(0, 300) || null;
   const source = data.utmSource?.toLowerCase() === "facebook" ? "facebook" : "portal";
   const now = new Date();
-  const alreadyEmailVerified = Boolean(existingLead?.emailVerifiedAt || registeredClient?.emailVerifiedAt);
+  const smtp = await resolveSmtpConfig();
+  const alreadyEmailVerified =
+    !smtp.configured || Boolean(existingLead?.emailVerifiedAt || registeredClient?.emailVerifiedAt);
   const emailVerifyToken = alreadyEmailVerified ? null : crypto.randomBytes(24).toString("hex");
   const emailVerifyExpiresAt = alreadyEmailVerified ? null : new Date(Date.now() + 24 * 60 * 60 * 1000);
 

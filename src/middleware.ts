@@ -3,7 +3,12 @@ import { jwtVerify } from "jose";
 
 const SESSION_COOKIE = "fintech_session";
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const CSRF_EXEMPT_PREFIXES = ["/api/whatsapp/webhook", "/api/automations/run"];
+const CSRF_EXEMPT_PREFIXES = [
+  "/api/whatsapp/webhook",
+  "/api/waha/webhook",
+  "/api/webhooks/culqi",
+  "/api/automations/run",
+];
 
 function isAllowedOrigin(req: NextRequest): boolean {
   const origin = req.headers.get("origin");
