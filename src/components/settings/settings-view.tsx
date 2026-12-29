@@ -185,11 +185,32 @@ export function SettingsView({
   const [wahaMaxPerHour, setWahaMaxPerHour] = useState(settings.waha_max_per_hour ?? "30");
   const [wahaLoading, setWahaLoading] = useState(false);
   const [wahaTesting, setWahaTesting] = useState(false);
+  const [wahaWebhookBusy, setWahaWebhookBusy] = useState(false);
   const [wahaStatus, setWahaStatus] = useState<{
     status: string;
     me?: { id?: string; pushName?: string } | null;
     qrDataUrl?: string | null;
+    configuredWebhooks?: string[];
+    expectedWebhookUrl?: string;
+    lastWebhookAt?: string | null;
+    lastWebhookEvent?: string | null;
   } | null>(null);
+
+  async function configureWahaWebhook() {
+    setWahaWebhookBusy(true);
+    try {
+      const info = await api<NonNullable<typeof wahaStatus>>("/api/waha/session", {
+        method: "POST",
+        json: { action: "configure_webhook" },
+      });
+      setWahaStatus(info);
+      toast("Webhook registrado en WAHA. Envía un WhatsApp para verificar recepción.", "success");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "No se pudo registrar el webhook en WAHA", "error");
+    } finally {
+      setWahaWebhookBusy(false);
+    }
+  }
 
   async function checkWahaQr(autoStart = false) {
     setWahaLoading(true);
@@ -912,6 +933,10 @@ export function SettingsView({
                             <QrCode className="h-3.5 w-3.5" />
                             {wahaStatus ? "Actualizar estado / QR" : "Ver QR / Estado"}
                           </Button>
+                          <Button type="button" size="sm" variant="secondary" loading={wahaWebhookBusy} onClick={configureWahaWebhook}>
+                            <RefreshCw className="h-3.5 w-3.5" />
+                            Registrar webhook
+                          </Button>
                           <Button type="button" size="sm" variant="secondary" loading={wahaTesting} onClick={sendWahaTest}>
                             <Send className="h-3.5 w-3.5" />
                             Enviar prueba
@@ -950,6 +975,30 @@ export function SettingsView({
                         <div className="mt-2.5 flex items-center gap-2 text-[12px] text-amber-700">
                           <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                           WAHA está iniciando la sesión. Espera 3 segundos y vuelve a presionar &quot;Actualizar estado / QR&quot;.
+                        </div>
+                      )}
+
+                      {wahaStatus && (
+                        <div className="mt-3 rounded-lg bg-zinc-50 px-3 py-2 text-[11.5px] text-zinc-600">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              Webhook esperado:{" "}
+                              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] text-zinc-800 ring-1 ring-zinc-200">
+                                {wahaStatus.expectedWebhookUrl || "/api/waha/webhook"}
+                              </code>
+                            </span>
+                            <span>
+                              {wahaStatus.lastWebhookAt ? (
+                                <span className="font-medium text-emerald-700">
+                                  Último evento recibido ({wahaStatus.lastWebhookEvent || "ok"})
+                                </span>
+                              ) : (
+                                <span className="text-amber-700">
+                                  Aún sin eventos de webhook — usa &quot;Registrar webhook&quot; o define WHATSAPP_HOOK_URL en WAHA
+                                </span>
+                              )}
+                            </span>
+                          </div>
                         </div>
                       )}
 

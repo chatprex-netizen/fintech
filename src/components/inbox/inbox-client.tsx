@@ -142,6 +142,7 @@ export function InboxClient({
   const [wahaStatus, setWahaStatus] = useState<{
     status: string;
     me?: { id?: string; pushName?: string } | null;
+    lastWebhookAt?: string | null;
     error?: string;
   } | null>(null);
   const [syncingWaha, setSyncingWaha] = useState(false);
@@ -242,8 +243,12 @@ export function InboxClient({
   const checkWahaStatus = useCallback(async () => {
     if (!wahaEnabled) return;
     try {
-      const res = await api<{ status: string; me?: { id?: string; pushName?: string } | null }>("/api/waha/session");
-      setWahaStatus({ status: res.status, me: res.me });
+      const res = await api<{
+        status: string;
+        me?: { id?: string; pushName?: string } | null;
+        lastWebhookAt?: string | null;
+      }>("/api/waha/session");
+      setWahaStatus({ status: res.status, me: res.me, lastWebhookAt: res.lastWebhookAt });
     } catch (e) {
       setWahaStatus({
         status: "OFFLINE",
@@ -258,6 +263,32 @@ export function InboxClient({
     const t = setInterval(checkWahaStatus, 30000);
     return () => clearInterval(t);
   }, [wahaEnabled, checkWahaStatus]);
+
+  // Respaldo automático cada 15 s cuando WAHA está conectado (asegura llegada de mensajes incluso sin webhook)
+  useEffect(() => {
+    if (!wahaEnabled || wahaStatus?.status !== "WORKING") return;
+    let cancelled = false;
+    const runAutoSync = async () => {
+      try {
+        const res = await api<{ syncedMessages?: number; skipped?: boolean }>("/api/waha/sync", {
+          method: "POST",
+          json: { auto: true },
+        });
+        if (!cancelled && res.syncedMessages && res.syncedMessages > 0) {
+          await fetchList(tab, search);
+          if (selectedId) await loadConversation(selectedId);
+        }
+      } catch {
+        // silencioso en respaldo automático
+      }
+    };
+    void runAutoSync();
+    const t = setInterval(runAutoSync, 15000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [wahaEnabled, wahaStatus?.status, fetchList, tab, search, selectedId, loadConversation]);
 
   async function handleSyncWaha() {
     if (syncingWaha) return;
@@ -498,6 +529,11 @@ export function InboxClient({
                 <Wifi className="h-4 w-4 text-emerald-600" strokeWidth={1.75} />
                 <span className="font-medium text-emerald-800">
                   WAHA conectado{wahaStatus.me?.pushName ? ` · ${wahaStatus.me.pushName}` : ""}
+                </span>
+                <span className="hidden text-[11.5px] text-zinc-500 sm:inline">
+                  {wahaStatus.lastWebhookAt
+                    ? `· Webhook activo (${relative(wahaStatus.lastWebhookAt)})`
+                    : "· Sincronización automática activa"}
                 </span>
               </>
             ) : wahaStatus?.status === "SCAN_QR_CODE" || wahaStatus?.status === "STARTING" ? (

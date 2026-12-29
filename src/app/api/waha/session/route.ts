@@ -1,6 +1,9 @@
 import { apiPermission, apiUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { fail, ok } from "@/lib/http";
-import { getWahaConfig, wahaSendText, type WahaConfig } from "@/lib/waha";
+import { getOrCreateConversation } from "@/lib/messaging";
+import { getSettings } from "@/lib/records";
+import { getWahaConfig, normalizeWahaPhone, wahaSendText, type WahaConfig } from "@/lib/waha";
 
 function headers(cfg: WahaConfig, extra: Record<string, string> = {}): Record<string, string> {
   return {
@@ -28,6 +31,7 @@ async function fetchSessionAndQr(cfg: WahaConfig, includeQr = true) {
   let status = "STOPPED";
   let me: { id?: string; pushName?: string } | null = null;
   let qrDataUrl: string | null = null;
+  let configuredWebhooks: string[] = [];
 
   const sessionRes = await fetch(
     `${cfg.url}/api/sessions/${encodeURIComponent(cfg.session)}`,
@@ -43,9 +47,13 @@ async function fetchSessionAndQr(cfg: WahaConfig, includeQr = true) {
     const data = (await sessionRes.json().catch(() => ({}))) as {
       status?: string;
       me?: { id?: string; pushName?: string } | null;
+      config?: { webhooks?: { url?: string }[] };
     };
     status = String(data.status || "STOPPED").toUpperCase();
     me = data.me ?? null;
+    configuredWebhooks = (data.config?.webhooks ?? [])
+      .map((w) => w.url || "")
+      .filter(Boolean);
   }
 
   if (includeQr && (status === "SCAN_QR_CODE" || status === "STARTING")) {
@@ -71,22 +79,43 @@ async function fetchSessionAndQr(cfg: WahaConfig, includeQr = true) {
     }
   }
 
-  return { status, me, qrDataUrl, session: cfg.session, url: cfg.url };
+  return { status, me, qrDataUrl, configuredWebhooks, session: cfg.session, url: cfg.url };
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await apiPermission("inbox:use");
   if (user instanceof Response) return user;
 
-  const cfg = await getWahaConfig();
+  const [cfg, settings] = await Promise.all([getWahaConfig(), getSettings()]);
+  const expectedWebhookUrl = resolveWebhookUrl(req);
+  const lastWebhookAt = settings.waha_last_webhook_at || null;
+  const lastWebhookEvent = settings.waha_last_webhook_event || null;
+
   if (!cfg.enabled) {
-    return ok({ enabled: false, status: "DISABLED", me: null, qrDataUrl: null, session: cfg.session, url: cfg.url });
+    return ok({
+      enabled: false,
+      status: "DISABLED",
+      me: null,
+      qrDataUrl: null,
+      configuredWebhooks: [],
+      expectedWebhookUrl,
+      lastWebhookAt,
+      lastWebhookEvent,
+      session: cfg.session,
+      url: cfg.url,
+    });
   }
 
   const canSeeQr = user.role === "admin" || user.role === "supervisor";
   try {
     const info = await fetchSessionAndQr(cfg, canSeeQr);
-    return ok({ enabled: true, ...info });
+    return ok({
+      enabled: true,
+      expectedWebhookUrl,
+      lastWebhookAt,
+      lastWebhookEvent,
+      ...info,
+    });
   } catch (err) {
     return fail(err instanceof Error ? err.message : "No se pudo conectar con el servidor WAHA", 502);
   }
@@ -103,6 +132,7 @@ export async function POST(req: Request) {
 
   const body = (await req.json().catch(() => ({}))) as { action?: string; phone?: string };
   const action = String(body.action || "start");
+  const webhookUrl = resolveWebhookUrl(req);
 
   try {
     if (action === "test") {
@@ -110,13 +140,66 @@ export async function POST(req: Request) {
       if (!target) {
         return fail("Configura primero el número de 'WhatsApp del equipo' y guarda cambios.", 400);
       }
-      const res = await wahaSendText(
-        target,
-        "✅ *Fintech*: Conexión WAHA verificada correctamente. Ya puedes enviar y recibir mensajes.",
-        { isInternalAdmin: true },
-      );
+      const testText = "✅ *Fintech*: Conexión WAHA verificada correctamente. Ya puedes enviar y recibir mensajes.";
+      const res = await wahaSendText(target, testText, { isInternalAdmin: true });
       if (!res.ok) return fail(res.error || "No se pudo enviar el mensaje de prueba", 400);
+
+      // Registrar también en Conversaciones para que aparezca de inmediato en el inbox
+      const normPhone = normalizeWahaPhone(target);
+      if (normPhone) {
+        const conv = await getOrCreateConversation(normPhone, { channel: "whatsapp" });
+        await db.message.create({
+          data: {
+            conversationId: conv.id,
+            direction: "out",
+            type: "text",
+            body: testText,
+            status: "enviado",
+            waMessageId: res.id,
+            userId: user.id,
+          },
+        });
+        await db.conversation.update({
+          where: { id: conv.id },
+          data: { lastMessageAt: new Date(), lastPreview: testText.slice(0, 120) },
+        });
+      }
+
       return ok({ ok: true, id: res.id, sentTo: target });
+    }
+
+    if (action === "configure_webhook") {
+      const webhookConfig = {
+        webhooks: [
+          {
+            url: webhookUrl,
+            events: ["message", "message.any", "message.ack", "session.status"],
+          },
+        ],
+      };
+
+      const putRes = await fetch(`${cfg.url}/api/sessions/${encodeURIComponent(cfg.session)}`, {
+        method: "PUT",
+        headers: headers(cfg, { "Content-Type": "application/json" }),
+        body: JSON.stringify({ config: webhookConfig }),
+        signal: AbortSignal.timeout(10000),
+      });
+
+      // Reiniciar sesión suavemente si WAHA soporta restart para aplicar webhook en caliente
+      await fetch(`${cfg.url}/api/sessions/${encodeURIComponent(cfg.session)}/restart`, {
+        method: "POST",
+        headers: headers(cfg, { "Content-Type": "application/json" }),
+        signal: AbortSignal.timeout(12000),
+      }).catch(() => null);
+
+      await new Promise((r) => setTimeout(r, 1200));
+      const info = await fetchSessionAndQr(cfg);
+      return ok({
+        enabled: true,
+        webhookApplied: putRes.ok,
+        expectedWebhookUrl: webhookUrl,
+        ...info,
+      });
     }
 
     if (action === "logout") {
@@ -130,21 +213,21 @@ export async function POST(req: Request) {
         status: "STOPPED",
         me: null,
         qrDataUrl: null,
+        configuredWebhooks: [],
         session: cfg.session,
         url: cfg.url,
       }));
-      return ok({ enabled: true, ...info });
+      return ok({ enabled: true, expectedWebhookUrl: webhookUrl, ...info });
     }
 
     // action === "start" — registra automáticamente el webhook de entrada y ACKs en WAHA
-    const webhookUrl = resolveWebhookUrl(req);
     const sessionPayload = {
       name: cfg.session,
       config: {
         webhooks: [
           {
             url: webhookUrl,
-            events: ["message", "message.ack", "session.status"],
+            events: ["message", "message.any", "message.ack", "session.status"],
           },
         ],
       },
@@ -165,7 +248,6 @@ export async function POST(req: Request) {
       }).catch(() => null);
     }
 
-    // Actualizar configuración de webhook si la sesión ya existía
     await fetch(`${cfg.url}/api/sessions/${encodeURIComponent(cfg.session)}`, {
       method: "PUT",
       headers: headers(cfg, { "Content-Type": "application/json" }),
@@ -173,10 +255,9 @@ export async function POST(req: Request) {
       signal: AbortSignal.timeout(8000),
     }).catch(() => null);
 
-    // Dar un breve momento a WAHA para generar el QR
     await new Promise((r) => setTimeout(r, 1500));
     const info = await fetchSessionAndQr(cfg);
-    return ok({ enabled: true, webhookUrl, ...info });
+    return ok({ enabled: true, expectedWebhookUrl: webhookUrl, ...info });
   } catch (err) {
     return fail(err instanceof Error ? err.message : "Error comunicándose con WAHA", 502);
   }

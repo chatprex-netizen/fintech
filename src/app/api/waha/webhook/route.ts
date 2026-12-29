@@ -1,16 +1,40 @@
 import { db } from "@/lib/db";
 import { ok, fail } from "@/lib/http";
-import { recordInbound } from "@/lib/messaging";
+import { getOrCreateConversation, recordInbound } from "@/lib/messaging";
 import { fireAutomation } from "@/lib/automations";
 import { runAiAutoReply } from "@/lib/whatsapp-ai";
-import { extractWahaPhone, getWahaConfig, mapWahaAckToStatus } from "@/lib/waha";
+import { extractWahaPhone, getWahaConfig, mapWahaAckToStatus, normalizeWahaPhone } from "@/lib/waha";
 import { saveFile } from "@/lib/storage";
+
+async function recordWebhookHeartbeat(event: string) {
+  try {
+    const nowIso = new Date().toISOString();
+    await Promise.all([
+      db.setting.upsert({
+        where: { key: "waha_last_webhook_at" },
+        update: { value: nowIso },
+        create: { key: "waha_last_webhook_at", value: nowIso },
+      }),
+      db.setting.upsert({
+        where: { key: "waha_last_webhook_event" },
+        update: { value: event || "unknown" },
+        create: { key: "waha_last_webhook_event", value: event || "unknown" },
+      }),
+    ]);
+  } catch {
+    // Nunca fallar el webhook por telemetría
+  }
+}
+
+export async function GET() {
+  return ok({ ok: true, endpoint: "/api/waha/webhook", status: "ready" });
+}
 
 /**
  * Webhook receptor de WAHA (WhatsApp HTTP API).
  * Configurar en WAHA: WHATSAPP_HOOK_URL=https://TU_DOMINIO/api/waha/webhook
  * Eventos soportados:
- * - message / message.any: recepción de texto y multimedia + automatizaciones + bot IA.
+ * - message / message.any: recepción de texto y multimedia + automatizaciones + bot IA (+ sync de respuestas fromMe).
  * - message.ack: actualización en tiempo real de estado (enviado / entregado / leído).
  * - session.status: confirmado sin error.
  */
@@ -19,6 +43,8 @@ export async function POST(req: Request) {
     const body = await req.json();
     const event = String(body?.event || "");
     const payload = body?.payload;
+
+    await recordWebhookHeartbeat(event || "payload");
 
     if (!payload) return ok({ ignored: true });
 
@@ -48,8 +74,47 @@ export async function POST(req: Request) {
       return ok({ ignored: true });
     }
 
-    // Ignorar mensajes salientes propios, estados y grupos
-    if (payload.fromMe) return ok({ ignored: "fromMe" });
+    const rawMsgId =
+      typeof payload.id === "string"
+        ? payload.id
+        : typeof payload.id?._serialized === "string"
+          ? payload.id._serialized
+          : "";
+    const waMessageId = rawMsgId ? `waha.${rawMsgId}` : undefined;
+
+    // 2. Mensajes enviados directamente desde el teléfono (fromMe: true) -> sincronizar como salientes
+    if (payload.fromMe) {
+      const rawTo = String(payload.to || payload.chatId || "");
+      if (!rawTo || rawTo.endsWith("@g.us") || rawTo === "status@broadcast") {
+        return ok({ ignored: "fromMe_group" });
+      }
+      const phone = normalizeWahaPhone(rawTo);
+      const textBody = String(payload.body || payload.caption || "").trim();
+      if (!phone || !textBody) return ok({ ignored: "fromMe_empty" });
+
+      if (waMessageId) {
+        const dup = await db.message.findUnique({ where: { waMessageId }, select: { id: true } });
+        if (dup) return ok({ ignored: "fromMe_duplicate" });
+      }
+
+      const conv = await getOrCreateConversation(phone, { channel: "whatsapp" });
+      const msg = await db.message.create({
+        data: {
+          conversationId: conv.id,
+          direction: "out",
+          type: payload.hasMedia ? "document" : "text",
+          body: textBody,
+          status: "enviado",
+          waMessageId,
+        },
+      });
+      await db.conversation.update({
+        where: { id: conv.id },
+        data: { lastMessageAt: new Date(), lastPreview: textBody.slice(0, 120) },
+      });
+      return ok({ syncedFromMe: true, messageId: msg.id });
+    }
+
     const rawFrom = String(payload.from || "");
     if (!rawFrom || rawFrom.endsWith("@g.us") || rawFrom === "status@broadcast") {
       return ok({ ignored: "group_or_status" });
@@ -58,20 +123,13 @@ export async function POST(req: Request) {
     const phone = extractWahaPhone(payload);
     if (!phone) return ok({ ignored: "invalid_phone" });
 
-    const rawMsgId =
-      typeof payload.id === "string"
-        ? payload.id
-        : typeof payload.id?._serialized === "string"
-          ? payload.id._serialized
-          : "";
-    const waMessageId = rawMsgId ? `waha.${rawMsgId}` : undefined;
     const senderName =
       payload._data?.notifyName || payload.notifyName || payload.pushName || undefined;
     let textBody = String(payload.body || payload.caption || "").trim();
     let msgType = "text";
     let mediaUrl: string | undefined;
 
-    // 2. Recepción de multimedia (imagen, PDF/documento, audio) — nunca bloquea el mensaje si falla guardado
+    // 3. Recepción de multimedia (imagen, PDF/documento, audio) — nunca bloquea el mensaje si falla guardado
     if (payload.hasMedia && payload.media) {
       const cfg = await getWahaConfig();
       const rawMime = String(payload.media.mimetype || "application/octet-stream");
@@ -120,7 +178,6 @@ export async function POST(req: Request) {
           });
           mediaUrl = `/api/files/${doc.id}`;
         } catch (mediaErr) {
-          // Formatos como audio/ogg o documentos Office no bloquean el registro del mensaje
           console.warn("[waha/webhook] media no almacenado:", mediaErr instanceof Error ? mediaErr.message : mediaErr);
         }
       }
