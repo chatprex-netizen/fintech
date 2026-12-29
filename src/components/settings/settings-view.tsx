@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Plus, Sparkles, CheckCircle2, ShieldCheck } from "lucide-react";
+import { Copy, Plus, Sparkles, CheckCircle2, ShieldCheck, QrCode, RefreshCw, Send, ExternalLink } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { AI_AGENTS, AI_PROVIDERS, AI_PROVIDER_LIST, isAiProviderId, type AiAgentId, type AiProviderId } from "@/lib/ai-providers";
 import type { SocialChannelKey, SocialIntegrationsStatus } from "@/lib/social-config";
@@ -183,6 +183,54 @@ export function SettingsView({
   const [wahaAdminPhone, setWahaAdminPhone] = useState(settings.waha_admin_notify_phone ?? "");
   const [wahaOnlySaved, setWahaOnlySaved] = useState(settings.waha_only_saved_contacts !== "false");
   const [wahaMaxPerHour, setWahaMaxPerHour] = useState(settings.waha_max_per_hour ?? "30");
+  const [wahaLoading, setWahaLoading] = useState(false);
+  const [wahaTesting, setWahaTesting] = useState(false);
+  const [wahaStatus, setWahaStatus] = useState<{
+    status: string;
+    me?: { id?: string; pushName?: string } | null;
+    qrDataUrl?: string | null;
+  } | null>(null);
+
+  async function checkWahaQr(autoStart = false) {
+    setWahaLoading(true);
+    try {
+      const info = await api<{
+        status: string;
+        me?: { id?: string; pushName?: string } | null;
+        qrDataUrl?: string | null;
+      }>("/api/waha/session", autoStart ? { method: "POST", json: { action: "start" } } : undefined);
+
+      if (!autoStart && (info.status === "STOPPED" || info.status === "FAILED")) {
+        const started = await api<{
+          status: string;
+          me?: { id?: string; pushName?: string } | null;
+          qrDataUrl?: string | null;
+        }>("/api/waha/session", { method: "POST", json: { action: "start" } });
+        setWahaStatus(started);
+      } else {
+        setWahaStatus(info);
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "No se pudo consultar WAHA", "error");
+    } finally {
+      setWahaLoading(false);
+    }
+  }
+
+  async function sendWahaTest() {
+    setWahaTesting(true);
+    try {
+      await api("/api/waha/session", {
+        method: "POST",
+        json: { action: "test", phone: wahaAdminPhone.trim() },
+      });
+      toast("Mensaje de prueba enviado por WAHA", "success");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Error al enviar prueba WAHA", "error");
+    } finally {
+      setWahaTesting(false);
+    }
+  }
   const [paymentBank, setPaymentBank] = useState(settings.payment_bank ?? "");
   const [paymentCci, setPaymentCci] = useState(settings.payment_cci ?? "");
   const [paymentLigo, setPaymentLigo] = useState(settings.payment_ligo ?? "");
@@ -834,6 +882,84 @@ export function SettingsView({
                       <Switch checked={wahaOnlySaved} disabled={!canEdit || !wahaEnabled} onChange={setWahaOnlySaved} />
                     </div>
                   </div>
+
+                  {wahaEnabled && (
+                    <div className="mt-3.5 rounded-xl bg-white p-3.5 ring-1 ring-emerald-200/80">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[12.5px] font-semibold text-zinc-900">Vinculación QR y prueba</span>
+                          {wahaStatus && (
+                            <Badge
+                              tone={
+                                wahaStatus.status === "WORKING"
+                                  ? "success"
+                                  : wahaStatus.status === "SCAN_QR_CODE" || wahaStatus.status === "STARTING"
+                                    ? "warning"
+                                    : "neutral"
+                              }
+                              dot
+                            >
+                              {wahaStatus.status === "WORKING"
+                                ? `Conectado${wahaStatus.me?.pushName ? ` · ${wahaStatus.me.pushName}` : ""}`
+                                : wahaStatus.status === "SCAN_QR_CODE"
+                                  ? "Escanea el QR"
+                                  : wahaStatus.status}
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button type="button" size="sm" variant="secondary" loading={wahaLoading} onClick={() => checkWahaQr(false)}>
+                            <QrCode className="h-3.5 w-3.5" />
+                            {wahaStatus ? "Actualizar estado / QR" : "Ver QR / Estado"}
+                          </Button>
+                          <Button type="button" size="sm" variant="secondary" loading={wahaTesting} onClick={sendWahaTest}>
+                            <Send className="h-3.5 w-3.5" />
+                            Enviar prueba
+                          </Button>
+                          {wahaUrl && (
+                            <a
+                              href={`${wahaUrl.replace(/\/+$/, "")}/dashboard`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[12px] font-medium text-emerald-700 hover:bg-emerald-50"
+                            >
+                              Dashboard WAHA
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      {wahaStatus?.qrDataUrl && wahaStatus.status !== "WORKING" && (
+                        <div className="mt-3 flex flex-col items-center gap-2 rounded-xl bg-zinc-50 p-4 text-center sm:flex-row sm:text-left">
+                          <img
+                            src={wahaStatus.qrDataUrl}
+                            alt="Código QR de WhatsApp WAHA"
+                            className="h-44 w-44 rounded-lg bg-white p-2 ring-1 ring-zinc-200"
+                          />
+                          <div className="space-y-1.5 text-[12.5px] text-zinc-600">
+                            <p className="font-semibold text-zinc-900">Escanea este código QR desde tu WhatsApp</p>
+                            <p>1. Abre WhatsApp en tu teléfono.</p>
+                            <p>2. Ve a <strong>Dispositivos vinculados → Vincular dispositivo</strong>.</p>
+                            <p>3. Apunta la cámara al QR y luego haz clic en <strong>Actualizar estado / QR</strong>.</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {wahaStatus && !wahaStatus.qrDataUrl && wahaStatus.status === "STARTING" && (
+                        <div className="mt-2.5 flex items-center gap-2 text-[12px] text-amber-700">
+                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                          WAHA está iniciando la sesión. Espera 3 segundos y vuelve a presionar &quot;Actualizar estado / QR&quot;.
+                        </div>
+                      )}
+
+                      {!wahaStatus && (
+                        <p className="mt-2 text-[11.5px] text-zinc-500">
+                          Primero guarda los cambios arriba y luego haz clic en <strong>Ver QR / Estado</strong> para mostrar el código QR aquí mismo.
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="rounded-xl bg-zinc-50 p-3.5">
