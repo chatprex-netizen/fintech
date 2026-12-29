@@ -33,9 +33,51 @@ export async function getWahaConfig(): Promise<WahaConfig> {
 }
 
 export function normalizeWahaPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
+  const withoutDomain = phone.split("@")[0] ?? "";
+  const withoutDevice = withoutDomain.split(":")[0] ?? "";
+  const digits = withoutDevice.replace(/\D/g, "");
   if (digits.length === 9 && digits.startsWith("9")) return `51${digits}`;
   return digits;
+}
+
+/** Extrae el número real de teléfono de un payload WAHA (incluye fallback para JIDs @lid). */
+export function extractWahaPhone(payload: {
+  from?: unknown;
+  chatId?: unknown;
+  _data?: {
+    key?: { remoteJidAlt?: unknown; participantAlt?: unknown };
+    Info?: { SenderAlt?: unknown; Chat?: unknown };
+  };
+}): string {
+  const candidates = [
+    payload._data?.key?.remoteJidAlt,
+    payload._data?.key?.participantAlt,
+    payload._data?.Info?.SenderAlt,
+    payload.from,
+    payload.chatId,
+  ];
+
+  for (const raw of candidates) {
+    if (typeof raw !== "string" || !raw) continue;
+    if (raw.endsWith("@g.us") || raw === "status@broadcast") continue;
+    // Preferir JIDs que no sean @lid cuando existan alternativas
+    if (raw.endsWith("@lid")) continue;
+    const norm = normalizeWahaPhone(raw);
+    if (norm.length >= 9 && norm.length <= 15) return norm;
+  }
+
+  // Fallback final si solo vino @lid
+  const fallback = typeof payload.from === "string" ? normalizeWahaPhone(payload.from) : "";
+  return fallback.length >= 9 ? fallback : "";
+}
+
+/** Mapea el código numérico ACK de WAHA/WhatsApp al estado de Message en Fintech. */
+export function mapWahaAckToStatus(ack: unknown): "enviado" | "entregado" | "leido" | null {
+  const n = typeof ack === "number" ? ack : Number(ack);
+  if (n === 1) return "enviado";
+  if (n === 2) return "entregado";
+  if (n === 3 || n === 4) return "leido";
+  return null;
 }
 
 export function toWahaChatId(phone: string): string {
@@ -237,4 +279,90 @@ export async function notifyTeamViaWaha(message: string): Promise<void> {
   } catch (err) {
     console.warn("WAHA team notify warning:", err);
   }
+}
+
+export type WahaChatItem = {
+  id: string;
+  name?: string;
+  unreadCount?: number;
+  lastMessage?: {
+    id?: string;
+    body?: string;
+    timestamp?: number;
+    fromMe?: boolean;
+  };
+};
+
+export type WahaRemoteMessage = {
+  id: string;
+  body: string;
+  fromMe: boolean;
+  timestamp: number;
+  ack?: number;
+  hasMedia?: boolean;
+};
+
+/** Consulta chats recientes directamente desde WAHA para sincronizarlos con el inbox. */
+export async function wahaFetchRecentChats(cfg: WahaConfig, limit = 25): Promise<WahaChatItem[]> {
+  const res = await fetch(
+    `${cfg.url}/api/${encodeURIComponent(cfg.session)}/chats?limit=${limit}`,
+    { headers: wahaHeaders(cfg), signal: AbortSignal.timeout(12000) },
+  );
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`WAHA chats HTTP ${res.status}${errText ? `: ${errText.slice(0, 120)}` : ""}`);
+  }
+  const raw = (await res.json().catch(() => [])) as Array<Record<string, unknown>>;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((c) => {
+      const id =
+        typeof c.id === "string"
+          ? c.id
+          : typeof (c.id as { _serialized?: unknown })?._serialized === "string"
+            ? String((c.id as { _serialized: string })._serialized)
+            : "";
+      return {
+        id,
+        name: typeof c.name === "string" ? c.name : undefined,
+        unreadCount: typeof c.unreadCount === "number" ? c.unreadCount : undefined,
+        lastMessage: (c.lastMessage as WahaChatItem["lastMessage"]) ?? undefined,
+      };
+    })
+    .filter((c) => c.id && !c.id.endsWith("@g.us") && c.id !== "status@broadcast");
+}
+
+/** Obtiene los últimos mensajes de un chat específico en WAHA. */
+export async function wahaFetchChatMessages(
+  cfg: WahaConfig,
+  chatId: string,
+  limit = 20,
+): Promise<WahaRemoteMessage[]> {
+  const res = await fetch(
+    `${cfg.url}/api/${encodeURIComponent(cfg.session)}/chats/${encodeURIComponent(chatId)}/messages?limit=${limit}&downloadMedia=false`,
+    { headers: wahaHeaders(cfg), signal: AbortSignal.timeout(12000) },
+  );
+  if (!res.ok) return [];
+  const raw = (await res.json().catch(() => [])) as Array<Record<string, unknown>>;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((m) => {
+      const id =
+        typeof m.id === "string"
+          ? m.id
+          : typeof (m.id as { _serialized?: unknown })?._serialized === "string"
+            ? String((m.id as { _serialized: string })._serialized)
+            : "";
+      const body = String(m.body || m.caption || "").trim();
+      const timestamp = typeof m.timestamp === "number" ? m.timestamp : Math.floor(Date.now() / 1000);
+      return {
+        id,
+        body: body || (m.hasMedia ? "[Archivo multimedia]" : ""),
+        fromMe: Boolean(m.fromMe),
+        timestamp,
+        ack: typeof m.ack === "number" ? m.ack : undefined,
+        hasMedia: Boolean(m.hasMedia),
+      };
+    })
+    .filter((m) => m.id && m.body);
 }

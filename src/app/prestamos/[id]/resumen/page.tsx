@@ -10,8 +10,16 @@ import { PrintButton } from "@/components/loans/print-button";
 
 export const dynamic = "force-dynamic";
 
-export default async function LoanSummaryPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function LoanSummaryPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
+  const sp = await searchParams;
+  const autoPrint = sp.print === "1" || sp.print === "true";
 
   const [staff, clientSession] = await Promise.all([getSession(), getClientSession()]);
   if (!staff && !clientSession) redirect("/cuenta/login");
@@ -21,6 +29,10 @@ export default async function LoanSummaryPage({ params }: { params: Promise<{ id
     include: {
       client: true,
       schedule: { orderBy: { number: "asc" } },
+      payments: {
+        where: { status: "verificado" },
+        orderBy: { paidAt: "asc" },
+      },
     },
   });
   if (!loan) notFound();
@@ -39,8 +51,8 @@ export default async function LoanSummaryPage({ params }: { params: Promise<{ id
     <div className="min-h-screen bg-zinc-50 py-8 print:bg-white print:py-0">
       <div className="mx-auto max-w-3xl space-y-6 px-5">
         <div className="flex items-center justify-between print:hidden">
-          <p className="text-[13px] text-zinc-500">Vista previa de hoja resumen</p>
-          <PrintButton />
+          <p className="text-[13px] text-zinc-500">Contrato y hoja resumen · listo para imprimir o guardar como PDF</p>
+          <PrintButton autoPrint={autoPrint} />
         </div>
 
         <div className="rounded-xl bg-white p-8 print:p-0">
@@ -176,8 +188,57 @@ export default async function LoanSummaryPage({ params }: { params: Promise<{ id
             </table>
           </div>
 
+          {/* Pagos verificados */}
+          {loan.payments.length > 0 && (
+            <div className="mt-6 border-t border-zinc-100 pt-5">
+              <h2 className="mb-3 text-[14px] font-semibold text-zinc-900">Pagos registrados y verificados</h2>
+              <table className="w-full border-collapse text-left text-[12.5px]">
+                <thead>
+                  <tr className="border-b border-zinc-100 text-[12px] text-zinc-500">
+                    <th className="py-2 font-normal">Fecha</th>
+                    <th className="py-2 font-normal">Medio</th>
+                    <th className="py-2 font-normal">Referencia</th>
+                    <th className="py-2 text-right font-normal">Monto</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {loan.payments.map((p) => (
+                    <tr key={p.id}>
+                      <td className="py-2 text-zinc-700">{dateTime(p.paidAt)}</td>
+                      <td className="py-2 text-zinc-700">
+                        {PAYMENT_METHODS[p.method] ?? p.method}
+                        {p.bank ? ` · ${p.bank}` : ""}
+                      </td>
+                      <td className="num py-2 text-zinc-500">{p.reference ?? "—"}</td>
+                      <td className="num py-2 text-right font-medium text-zinc-900">{money(p.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Cláusulas resumidas del contrato */}
+          <div className="mt-6 border-t border-zinc-100 pt-5">
+            <h2 className="mb-2 text-[13.5px] font-semibold text-zinc-900">Condiciones generales del contrato</h2>
+            <ol className="list-decimal space-y-1.5 pl-4 text-[11.5px] leading-relaxed text-zinc-600">
+              <li>
+                <strong>Objeto:</strong> {companyName} otorga al titular el capital indicado bajo la modalidad, tasa efectiva y cronograma detallados en la presente hoja resumen.
+              </li>
+              <li>
+                <strong>Pagos anticipados (Ley N.º 29571):</strong> El titular tiene derecho a efectuar pagos anticipados totales o parciales en cualquier momento, con la consiguiente reducción de intereses compensatorios no devengados y sin penalidad ni comisión alguna.
+              </li>
+              <li>
+                <strong>Mora por incumplimiento:</strong> En caso de atraso posterior a la fecha de vencimiento de una cuota, se aplicará interés moratorio diario de 0.1 % sobre el monto de la cuota vencida hasta su regularización.
+              </li>
+              <li>
+                <strong>Datos personales y autorización:</strong> La aceptación digital registrada en el portal de {companyName} tiene plena validez contractual conforme a la normativa peruana vigente sobre contratación electrónica y protección de datos personales (Ley N.º 29733).
+              </li>
+            </ol>
+          </div>
+
           <p className="mt-6 text-[11.5px] text-zinc-400">
-            Documento informativo emitido por {companyName}. Puedes realizar pagos anticipados totales o parciales sin penalidad (Ley N.º 29571).
+            Documento emitido electrónicamente por {companyName}{companyRuc ? ` (RUC ${companyRuc})` : ""}.
           </p>
         </div>
       </div>

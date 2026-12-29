@@ -92,15 +92,22 @@ export function TreasuryView({
 
   // Conciliación
   const [csvText, setCsvText] = useState("");
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [reconcileResult, setReconcileResult] = useState<{
     totalLines: number;
     matchedCount: number;
+    unmatchedCount: number;
+    matchedTotal: number;
+    unmatchedTotal: number;
+    pendingVerifyCount: number;
     results: {
       raw: string;
       amount: number | null;
+      confidence: "high" | "medium" | "none";
       matchedPayment: {
         id: string;
         loanCode: string;
+        clientName?: string;
         amount: number;
         reference: string | null;
         status: string;
@@ -201,6 +208,46 @@ export function TreasuryView({
       toast(err instanceof Error ? err.message : "Error al cerrar caja", "error");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function verifyMatchedPayment(paymentId: string) {
+    setVerifyingId(paymentId);
+    try {
+      await api(`/api/payments/${paymentId}/verify`, { method: "POST" });
+      toast("Pago verificado y aplicado al cronograma");
+      setReconcileResult((prev) =>
+        prev
+          ? {
+              ...prev,
+              pendingVerifyCount: Math.max(0, prev.pendingVerifyCount - 1),
+              results: prev.results.map((r) =>
+                r.matchedPayment?.id === paymentId
+                  ? { ...r, matchedPayment: { ...r.matchedPayment, status: "verificado" } }
+                  : r,
+              ),
+            }
+          : null,
+      );
+      router.refresh();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "No se pudo verificar el pago", "error");
+    } finally {
+      setVerifyingId(null);
+    }
+  }
+
+  async function handleCsvFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setCsvText(text);
+      toast(`Archivo ${file.name} cargado (${text.split(/\r?\n/).filter(Boolean).length} líneas)`);
+    } catch {
+      toast("No se pudo leer el archivo", "error");
+    } finally {
+      e.target.value = "";
     }
   }
 
@@ -466,13 +513,22 @@ export function TreasuryView({
       {tab === "conciliacion" && (
         <Card>
           <CardHeader
-            title="Conciliación rápida de extracto bancario"
-            description="Pega líneas de tu extracto CSV/Excel (fecha;operación;descripción;monto) para cruzarlas con los pagos del sistema."
+            title="Conciliación de extracto bancario"
+            description="Sube un archivo CSV/TXT de tu banco (BCP, Interbank, BBVA, Yape/Plin) o pega las líneas para cruzarlas automáticamente con los pagos."
           />
           <form onSubmit={runReconcile} className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-[13px] font-medium text-zinc-700 hover:bg-zinc-100">
+                <span>Subir archivo CSV / TXT</span>
+                <input type="file" accept=".csv,.txt" onChange={handleCsvFileUpload} className="hidden" />
+              </label>
+              <span className="text-[12px] text-zinc-400">
+                Soporta encabezados, separadores `;` / `,` y prefijos `S/`
+              </span>
+            </div>
             <Textarea
               rows={5}
-              placeholder={"19/12/2026;OP482910;YAPE MARIA QUISPE;180.00\n19/12/2026;OP991204;TRANSF BCP;250.00"}
+              placeholder={"fecha;operacion;descripcion;monto\n19/12/2026;OP482910;YAPE MARIA QUISPE;S/ 180.00\n19/12/2026;OP991204;TRANSF BCP P-000012;250.00"}
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
               required
@@ -484,15 +540,39 @@ export function TreasuryView({
           </form>
 
           {reconcileResult && (
-            <div className="mt-6 space-y-3">
-              <p className="text-[13.5px] font-medium text-zinc-900">
-                Resultado: {reconcileResult.matchedCount} coincidencia(s) de {reconcileResult.totalLines} línea(s)
-              </p>
+            <div className="mt-6 space-y-4">
+              <div className="grid gap-3 rounded-xl bg-zinc-50 p-4 text-[13px] sm:grid-cols-4">
+                <div>
+                  <span className="block text-zinc-400">Coincidencias</span>
+                  <span className="num mt-0.5 block font-semibold text-emerald-700">
+                    {reconcileResult.matchedCount} / {reconcileResult.totalLines}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-zinc-400">Monto conciliado</span>
+                  <span className="num mt-0.5 block font-semibold text-zinc-900">
+                    {money(reconcileResult.matchedTotal)}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-zinc-400">Sin cruce</span>
+                  <span className="num mt-0.5 block font-semibold text-amber-700">
+                    {reconcileResult.unmatchedCount} ({money(reconcileResult.unmatchedTotal)})
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-zinc-400">Pendientes por verificar</span>
+                  <span className="num mt-0.5 block font-semibold text-accent-700">
+                    {reconcileResult.pendingVerifyCount}
+                  </span>
+                </div>
+              </div>
               <Table>
                 <THead>
                   <Th>Línea del extracto</Th>
                   <Th>Monto</Th>
                   <Th>Cruce en Fintech</Th>
+                  <Th className="text-right">Acción</Th>
                 </THead>
                 <TBody>
                   {reconcileResult.results.map((r, i) => (
@@ -501,11 +581,33 @@ export function TreasuryView({
                       <Td className="num">{r.amount !== null ? money(r.amount) : "—"}</Td>
                       <Td>
                         {r.matchedPayment ? (
-                          <Badge tone="success" dot>
-                            {r.matchedPayment.loanCode} · {money(r.matchedPayment.amount)} ({r.matchedPayment.reference ?? "sin ref"})
-                          </Badge>
+                          <div className="space-y-1">
+                            <Badge tone={r.matchedPayment.status === "verificado" ? "success" : "info"} dot>
+                              {r.matchedPayment.loanCode} · {money(r.matchedPayment.amount)} ({r.matchedPayment.reference ?? "sin ref"})
+                            </Badge>
+                            {r.matchedPayment.clientName && (
+                              <div className="text-[11.5px] text-zinc-500">
+                                {r.matchedPayment.clientName} · {r.confidence === "high" ? "Ref. exacta" : "Monto + nombre/código"}
+                              </div>
+                            )}
+                          </div>
                         ) : (
                           <Badge tone="warning">Sin coincidencia</Badge>
+                        )}
+                      </Td>
+                      <Td className="text-right">
+                        {r.matchedPayment && r.matchedPayment.status === "pendiente_verificacion" && canManage ? (
+                          <Button
+                            size="sm"
+                            loading={verifyingId === r.matchedPayment.id}
+                            onClick={() => verifyMatchedPayment(r.matchedPayment!.id)}
+                          >
+                            Verificar pago
+                          </Button>
+                        ) : r.matchedPayment ? (
+                          <span className="text-[12px] text-emerald-700">Verificado</span>
+                        ) : (
+                          <span className="text-[12px] text-zinc-400">—</span>
                         )}
                       </Td>
                     </Tr>

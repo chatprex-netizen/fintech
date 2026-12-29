@@ -1,13 +1,18 @@
 import { db } from "@/lib/db";
 import { ok, fail } from "@/lib/http";
 import { recordInbound } from "@/lib/messaging";
-import { getWahaConfig, normalizeWahaPhone } from "@/lib/waha";
+import { fireAutomation } from "@/lib/automations";
+import { runAiAutoReply } from "@/lib/whatsapp-ai";
+import { extractWahaPhone, getWahaConfig, mapWahaAckToStatus } from "@/lib/waha";
 import { saveFile } from "@/lib/storage";
 
 /**
  * Webhook receptor de WAHA (WhatsApp HTTP API).
- * Configurar en WAHA: WHATSAPP_HOOK_URL=http://host.docker.internal:3000/api/waha/webhook
- * Soporta recepción de texto y multimedia (imágenes, PDFs, audios) guardándolos en storage privado.
+ * Configurar en WAHA: WHATSAPP_HOOK_URL=https://TU_DOMINIO/api/waha/webhook
+ * Eventos soportados:
+ * - message / message.any: recepción de texto y multimedia + automatizaciones + bot IA.
+ * - message.ack: actualización en tiempo real de estado (enviado / entregado / leído).
+ * - session.status: confirmado sin error.
  */
 export async function POST(req: Request) {
   try {
@@ -15,7 +20,31 @@ export async function POST(req: Request) {
     const event = String(body?.event || "");
     const payload = body?.payload;
 
-    if (!payload || (event && event !== "message" && event !== "message.any")) {
+    if (!payload) return ok({ ignored: true });
+
+    // 1. Confirmaciones de entrega y lectura (checkmarks en /app/conversaciones)
+    if (event === "message.ack") {
+      const mapped = mapWahaAckToStatus(payload.ack);
+      const rawId =
+        typeof payload.id === "string"
+          ? payload.id
+          : typeof payload.id?._serialized === "string"
+            ? payload.id._serialized
+            : "";
+      if (mapped && rawId) {
+        await db.message.updateMany({
+          where: { waMessageId: { in: [`waha.${rawId}`, rawId] } },
+          data: { status: mapped },
+        });
+      }
+      return ok({ ackProcessed: Boolean(mapped && rawId), status: mapped });
+    }
+
+    if (event === "session.status") {
+      return ok({ acknowledged: true, status: payload.status ?? null });
+    }
+
+    if (event && event !== "message" && event !== "message.any") {
       return ok({ ignored: true });
     }
 
@@ -26,20 +55,27 @@ export async function POST(req: Request) {
       return ok({ ignored: "group_or_status" });
     }
 
-    const phone = normalizeWahaPhone(rawFrom.replace(/@c\.us$|@lid$/i, ""));
+    const phone = extractWahaPhone(payload);
     if (!phone) return ok({ ignored: "invalid_phone" });
 
-    const waMessageId = payload.id ? `waha.${String(payload.id)}` : undefined;
+    const rawMsgId =
+      typeof payload.id === "string"
+        ? payload.id
+        : typeof payload.id?._serialized === "string"
+          ? payload.id._serialized
+          : "";
+    const waMessageId = rawMsgId ? `waha.${rawMsgId}` : undefined;
     const senderName =
       payload._data?.notifyName || payload.notifyName || payload.pushName || undefined;
     let textBody = String(payload.body || payload.caption || "").trim();
     let msgType = "text";
     let mediaUrl: string | undefined;
 
-    // Recepción de multimedia (imagen, PDF/documento, audio)
+    // 2. Recepción de multimedia (imagen, PDF/documento, audio) — nunca bloquea el mensaje si falla guardado
     if (payload.hasMedia && payload.media) {
       const cfg = await getWahaConfig();
-      const mime = String(payload.media.mimetype || "application/octet-stream");
+      const rawMime = String(payload.media.mimetype || "application/octet-stream");
+      const mime = rawMime.split(";")[0]!.trim().toLowerCase();
       const filename = String(payload.media.filename || `waha-${Date.now()}`);
       msgType = mime.startsWith("image/")
         ? "image"
@@ -64,24 +100,29 @@ export async function POST(req: Request) {
         }
       }
 
-      if (fileBuf && fileBuf.length > 0 && fileBuf.length <= 10 * 1024 * 1024) {
-        const fakeFile = new File([new Uint8Array(fileBuf)], filename, { type: mime });
-        const saved = await saveFile(fakeFile, `waha-media/${phone}`);
-        const client = await db.client.findFirst({ where: { phone }, select: { id: true } });
-        const lead = !client
-          ? await db.lead.findFirst({ where: { phone }, orderBy: { createdAt: "desc" }, select: { id: true } })
-          : null;
-        const doc = await db.document.create({
-          data: {
-            type: msgType === "image" ? "voucher" : "adjunto_whatsapp",
-            path: saved.path,
-            mimeType: saved.mimeType,
-            size: saved.size,
-            clientId: client?.id ?? null,
-            leadId: lead?.id ?? null,
-          },
-        });
-        mediaUrl = `/api/files/${doc.id}`;
+      if (fileBuf && fileBuf.length > 0 && fileBuf.length <= 6 * 1024 * 1024) {
+        try {
+          const fakeFile = new File([new Uint8Array(fileBuf)], filename, { type: mime });
+          const saved = await saveFile(fakeFile, `waha-media/${phone}`);
+          const client = await db.client.findFirst({ where: { phone }, select: { id: true } });
+          const lead = !client
+            ? await db.lead.findFirst({ where: { phone }, orderBy: { createdAt: "desc" }, select: { id: true } })
+            : null;
+          const doc = await db.document.create({
+            data: {
+              type: msgType === "image" ? "voucher" : "adjunto_whatsapp",
+              path: saved.path,
+              mimeType: saved.mimeType,
+              size: saved.size,
+              clientId: client?.id ?? null,
+              leadId: lead?.id ?? null,
+            },
+          });
+          mediaUrl = `/api/files/${doc.id}`;
+        } catch (mediaErr) {
+          // Formatos como audio/ogg o documentos Office no bloquean el registro del mensaje
+          console.warn("[waha/webhook] media no almacenado:", mediaErr instanceof Error ? mediaErr.message : mediaErr);
+        }
       }
 
       if (!textBody) {
@@ -105,6 +146,14 @@ export async function POST(req: Request) {
       mediaUrl,
       channel: "whatsapp",
     });
+
+    if (!res.duplicate) {
+      await fireAutomation("mensaje_entrante", {
+        conversationId: res.conversation.id,
+        text: textBody,
+      });
+      await runAiAutoReply(res.conversation.id);
+    }
 
     return ok({ received: true, messageId: res.message.id, type: msgType, hasMedia: Boolean(mediaUrl) });
   } catch (err) {

@@ -1,12 +1,46 @@
 import { NextRequest } from "next/server";
-import { apiUser } from "@/lib/auth";
+import { z } from "zod";
+import { apiPermission } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { fail, ok } from "@/lib/http";
+import { fail, ok, parseBody } from "@/lib/http";
 import { getOrCreateConversation } from "@/lib/messaging";
 import { normalizePhone } from "@/lib/validation";
 
+const createSchema = z.object({
+  phone: z.string().min(7, "Ingresa un número de WhatsApp válido"),
+  name: z.string().optional(),
+  leadId: z.string().optional(),
+  clientId: z.string().optional(),
+});
+
+export async function POST(req: NextRequest) {
+  const user = await apiPermission("inbox:use");
+  if (user instanceof Response) return user;
+
+  const parsed = await parseBody(req, createSchema);
+  if ("error" in parsed) return parsed.error;
+
+  const normalized = normalizePhone(parsed.data.phone);
+  if (!normalized || normalized.length < 9) {
+    return fail("Número de teléfono inválido (usa 9 dígitos o 519XXXXXXXX)", 400);
+  }
+
+  const conv = await getOrCreateConversation(normalized, {
+    name: parsed.data.name?.trim() || undefined,
+    leadId: parsed.data.leadId || undefined,
+    clientId: parsed.data.clientId || undefined,
+    channel: "whatsapp",
+  });
+
+  if (conv.status === "cerrada") {
+    await db.conversation.update({ where: { id: conv.id }, data: { status: "abierta" } });
+  }
+
+  return ok({ conversation: conv }, { status: 201 });
+}
+
 export async function GET(req: NextRequest) {
-  const user = await apiUser();
+  const user = await apiPermission("inbox:use");
   if (user instanceof Response) return user;
 
   const sp = req.nextUrl.searchParams;

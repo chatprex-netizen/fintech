@@ -11,6 +11,7 @@
  */
 import { db } from "./db";
 import { addDays, date, money, startOfDay } from "./format";
+import { refreshAllLoans } from "./lending";
 import { isWindowOpen, sendTemplate, sendText } from "./messaging";
 
 type Ctx = Record<string, string>;
@@ -93,47 +94,110 @@ export async function fireAutomation(
   }
 }
 
-/** Procesa disparadores basados en fechas. Devuelve un resumen de lo enviado. */
+/** Marca como incumplidas las promesas de pago cuya fecha ya pasó sin pago. */
+export async function markBrokenPromises(referenceDate = new Date()) {
+  const todayStart = startOfDay(referenceDate);
+  const res = await db.collectionAction.updateMany({
+    where: {
+      promiseStatus: "pendiente",
+      promiseDate: { lt: todayStart },
+    },
+    data: { promiseStatus: "incumplida" },
+  });
+  return res.count;
+}
+
+/** Procesa disparadores basados en fechas (cuotas y promesas de pago). Devuelve un resumen de lo enviado. */
 export async function runScheduledAutomations() {
+  // 1. Mantener al día estados de mora, intereses moratorios y promesas vencidas
+  await refreshAllLoans().catch((e) => console.error("[automations] refreshAllLoans error", e));
+  await markBrokenPromises().catch((e) => console.error("[automations] markBrokenPromises error", e));
+
   const automations = await db.automation.findMany({
-    where: { active: true, trigger: { in: ["cuota_por_vencer", "cuota_vencida"] } },
+    where: {
+      active: true,
+      trigger: { in: ["cuota_por_vencer", "cuota_vencida", "promesa_por_vencer", "promesa_incumplida"] },
+    },
   });
   const summary: { automation: string; sent: number; failed: number; skipped: number }[] = [];
   const today = startOfDay(new Date());
 
   for (const a of automations) {
     const cfg = parseConfig(a.config);
-    const days = Math.max(0, Number(cfg.days ?? (a.trigger === "cuota_por_vencer" ? 3 : 1)));
-    const target = a.trigger === "cuota_por_vencer" ? addDays(today, days) : addDays(today, -days);
-    const installments = await db.installment.findMany({
-      where: {
-        status: { not: "pagada" },
-        dueDate: { gte: target, lt: addDays(target, 1) },
-        loan: { status: { in: ["vigente", "en_mora"] } },
-      },
-      include: { loan: { include: { client: true } } },
-    });
     const s = { automation: a.name, sent: 0, failed: 0, skipped: 0 };
-    for (const inst of installments) {
-      const c = inst.loan.client;
-      const owed = Math.max(0, inst.amount + inst.lateFee - inst.paidAmount);
-      const r = await deliver(a, {
-        phone: c.phone,
-        key: `installment:${inst.id}:${days}`,
-        clientId: c.id,
-        name: `${c.firstName} ${c.lastName}`,
-        ctx: {
-          nombre: c.firstName,
-          monto: money(owed),
-          cuota: money(owed),
-          fecha: date(inst.dueDate),
-          codigo: inst.loan.code,
-          dias: String(days),
-          enlace: appUrl(),
+
+    if (a.trigger === "cuota_por_vencer" || a.trigger === "cuota_vencida") {
+      const days = Math.max(0, Number(cfg.days ?? (a.trigger === "cuota_por_vencer" ? 3 : 1)));
+      const target = a.trigger === "cuota_por_vencer" ? addDays(today, days) : addDays(today, -days);
+      const installments = await db.installment.findMany({
+        where: {
+          status: { not: "pagada" },
+          dueDate: { gte: target, lt: addDays(target, 1) },
+          loan: { status: { in: ["vigente", "en_mora"] } },
+        },
+        include: { loan: { include: { client: true } } },
+      });
+      for (const inst of installments) {
+        const c = inst.loan.client;
+        const owed = Math.max(0, inst.amount + inst.lateFee - inst.paidAmount);
+        const r = await deliver(a, {
+          phone: c.phone,
+          key: `installment:${inst.id}:${days}`,
+          clientId: c.id,
+          name: `${c.firstName} ${c.lastName}`,
+          ctx: {
+            nombre: c.firstName,
+            monto: money(owed),
+            cuota: money(owed),
+            fecha: date(inst.dueDate),
+            codigo: inst.loan.code,
+            dias: String(days),
+            enlace: appUrl(),
+          },
+        });
+        s[r]++;
+      }
+    } else if (a.trigger === "promesa_por_vencer" || a.trigger === "promesa_incumplida") {
+      const defaultDays = a.trigger === "promesa_por_vencer" ? 0 : 1;
+      const days = Math.max(0, Number(cfg.days ?? defaultDays));
+      const target = a.trigger === "promesa_por_vencer" ? addDays(today, days) : addDays(today, -days);
+      const expectedStatus = a.trigger === "promesa_por_vencer" ? "pendiente" : "incumplida";
+
+      const promises = await db.collectionAction.findMany({
+        where: {
+          result: "promesa",
+          promiseStatus: expectedStatus,
+          promiseDate: { gte: target, lt: addDays(target, 1) },
+          loan: { status: { in: ["vigente", "en_mora"] } },
+        },
+        include: {
+          client: true,
+          loan: true,
         },
       });
-      s[r]++;
+
+      for (const prom of promises) {
+        const c = prom.client;
+        const amount = prom.promiseAmount ?? 0;
+        const r = await deliver(a, {
+          phone: c.phone,
+          key: `promise:${prom.id}:${expectedStatus}:${days}`,
+          clientId: c.id,
+          name: `${c.firstName} ${c.lastName}`,
+          ctx: {
+            nombre: c.firstName,
+            monto: money(amount),
+            cuota: money(amount),
+            fecha: prom.promiseDate ? date(prom.promiseDate) : date(today),
+            codigo: prom.loan.code,
+            dias: String(days),
+            enlace: appUrl(),
+          },
+        });
+        s[r]++;
+      }
     }
+
     summary.push(s);
   }
   return summary;

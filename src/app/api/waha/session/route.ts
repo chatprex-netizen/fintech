@@ -1,4 +1,4 @@
-import { apiUser } from "@/lib/auth";
+import { apiPermission, apiUser } from "@/lib/auth";
 import { fail, ok } from "@/lib/http";
 import { getWahaConfig, wahaSendText, type WahaConfig } from "@/lib/waha";
 
@@ -9,7 +9,22 @@ function headers(cfg: WahaConfig, extra: Record<string, string> = {}): Record<st
   };
 }
 
-async function fetchSessionAndQr(cfg: WahaConfig) {
+function resolveWebhookUrl(req?: Request): string {
+  const explicit = process.env.WAHA_WEBHOOK_URL?.trim();
+  if (explicit) return explicit;
+  const appUrl = process.env.APP_URL?.trim().replace(/\/+$/, "");
+  if (appUrl) return `${appUrl}/api/waha/webhook`;
+  if (req) {
+    try {
+      return `${new URL(req.url).origin}/api/waha/webhook`;
+    } catch {
+      // fallback
+    }
+  }
+  return "http://host.docker.internal:3000/api/waha/webhook";
+}
+
+async function fetchSessionAndQr(cfg: WahaConfig, includeQr = true) {
   let status = "STOPPED";
   let me: { id?: string; pushName?: string } | null = null;
   let qrDataUrl: string | null = null;
@@ -33,7 +48,7 @@ async function fetchSessionAndQr(cfg: WahaConfig) {
     me = data.me ?? null;
   }
 
-  if (status === "SCAN_QR_CODE" || status === "STARTING") {
+  if (includeQr && (status === "SCAN_QR_CODE" || status === "STARTING")) {
     const qrRes = await fetch(
       `${cfg.url}/api/${encodeURIComponent(cfg.session)}/auth/qr?format=image`,
       {
@@ -60,17 +75,18 @@ async function fetchSessionAndQr(cfg: WahaConfig) {
 }
 
 export async function GET() {
-  const user = await apiUser(["admin", "supervisor"]);
+  const user = await apiPermission("inbox:use");
   if (user instanceof Response) return user;
 
   const cfg = await getWahaConfig();
   if (!cfg.enabled) {
-    return fail("Activa WAHA y guarda los cambios antes de consultar el estado.", 400);
+    return ok({ enabled: false, status: "DISABLED", me: null, qrDataUrl: null, session: cfg.session, url: cfg.url });
   }
 
+  const canSeeQr = user.role === "admin" || user.role === "supervisor";
   try {
-    const info = await fetchSessionAndQr(cfg);
-    return ok(info);
+    const info = await fetchSessionAndQr(cfg, canSeeQr);
+    return ok({ enabled: true, ...info });
   } catch (err) {
     return fail(err instanceof Error ? err.message : "No se pudo conectar con el servidor WAHA", 502);
   }
@@ -117,14 +133,27 @@ export async function POST(req: Request) {
         session: cfg.session,
         url: cfg.url,
       }));
-      return ok(info);
+      return ok({ enabled: true, ...info });
     }
 
-    // action === "start"
+    // action === "start" — registra automáticamente el webhook de entrada y ACKs en WAHA
+    const webhookUrl = resolveWebhookUrl(req);
+    const sessionPayload = {
+      name: cfg.session,
+      config: {
+        webhooks: [
+          {
+            url: webhookUrl,
+            events: ["message", "message.ack", "session.status"],
+          },
+        ],
+      },
+    };
+
     const startRes = await fetch(`${cfg.url}/api/sessions/start`, {
       method: "POST",
       headers: headers(cfg, { "Content-Type": "application/json" }),
-      body: JSON.stringify({ name: cfg.session }),
+      body: JSON.stringify(sessionPayload),
       signal: AbortSignal.timeout(12000),
     });
 
@@ -136,10 +165,18 @@ export async function POST(req: Request) {
       }).catch(() => null);
     }
 
+    // Actualizar configuración de webhook si la sesión ya existía
+    await fetch(`${cfg.url}/api/sessions/${encodeURIComponent(cfg.session)}`, {
+      method: "PUT",
+      headers: headers(cfg, { "Content-Type": "application/json" }),
+      body: JSON.stringify({ config: sessionPayload.config }),
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+
     // Dar un breve momento a WAHA para generar el QR
     await new Promise((r) => setTimeout(r, 1500));
     const info = await fetchSessionAndQr(cfg);
-    return ok(info);
+    return ok({ enabled: true, webhookUrl, ...info });
   } catch (err) {
     return fail(err instanceof Error ? err.message : "Error comunicándose con WAHA", 502);
   }

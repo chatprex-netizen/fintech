@@ -7,6 +7,7 @@ const CSRF_EXEMPT_PREFIXES = [
   "/api/whatsapp/webhook",
   "/api/waha/webhook",
   "/api/webhooks/culqi",
+  "/api/social/telegram/webhook",
   "/api/automations/run",
 ];
 

@@ -1,15 +1,15 @@
 import { db } from "@/lib/db";
-import { apiUser } from "@/lib/auth";
+import { apiPermission } from "@/lib/auth";
 import { fail, ok } from "@/lib/http";
 import { sendMedia } from "@/lib/messaging";
 import { saveFile } from "@/lib/storage";
 
 /**
- * Envía un archivo multimedia (imagen, PDF, documento, audio) desde el Inbox vía WAHA.
+ * Envía un archivo multimedia (imagen, PDF, documento) desde el Inbox vía WAHA.
  * Respeta la guardia de contactos guardados y anti-masivos.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await apiUser();
+  const user = await apiPermission("inbox:use");
   if (user instanceof Response) return user;
 
   const { id } = await params;
@@ -29,11 +29,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!(file instanceof File) || file.size === 0) {
     return fail("Adjunta un archivo o imagen válida", 422);
   }
-  if (file.size > 8 * 1024 * 1024) {
-    return fail("El archivo supera el máximo de 8 MB", 422);
+  if (file.size > 6 * 1024 * 1024) {
+    return fail("El archivo supera el máximo de 6 MB", 422);
   }
 
-  const saved = await saveFile(file, `waha-out/${conv.phone}`);
+  const buf = Buffer.from(await file.arrayBuffer());
+  const fileCopy = new File([new Uint8Array(buf)], file.name || "archivo", { type: file.type });
+
+  let saved: Awaited<ReturnType<typeof saveFile>>;
+  try {
+    saved = await saveFile(fileCopy, `waha-out/${conv.phone}`);
+  } catch (err) {
+    return fail(err instanceof Error ? err.message : "Formato de archivo no permitido (usa JPG, PNG, WEBP o PDF).", 422);
+  }
+
   const doc = await db.document.create({
     data: {
       type: "adjunto_whatsapp",
@@ -45,7 +54,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     },
   });
 
-  const buf = Buffer.from(await file.arrayBuffer());
   const result = await sendMedia(
     conv.phone,
     {
@@ -58,9 +66,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     { userId: user.id, clientId: conv.clientId ?? undefined, leadId: conv.leadId ?? undefined },
   );
 
-  if (!result.ok) {
-    return fail(result.error || "No se pudo enviar el archivo", 422);
-  }
+  const messageWithUser = await db.message.findUnique({
+    where: { id: result.message.id },
+    include: { user: { select: { id: true, name: true } } },
+  });
 
-  return ok({ message: result.message }, { status: 201 });
+  return ok(
+    {
+      ok: result.ok,
+      message: messageWithUser ?? result.message,
+      error: result.error,
+    },
+    { status: result.ok ? 201 : 200 },
+  );
 }

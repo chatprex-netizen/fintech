@@ -156,6 +156,8 @@ export const AUTOMATION_TRIGGERS: Record<string, { label: string; description: s
   prestamo_desembolsado: { label: "Préstamo desembolsado", description: "Cuando se desembolsa un crédito" },
   cuota_por_vencer: { label: "Cuota por vencer", description: "N días antes del vencimiento de una cuota", needsDays: true },
   cuota_vencida: { label: "Cuota vencida", description: "N días después del vencimiento sin pago", needsDays: true },
+  promesa_por_vencer: { label: "Promesa de pago hoy", description: "Recordatorio N días antes (0 = mismo día) de una promesa pendiente", needsDays: true },
+  promesa_incumplida: { label: "Promesa incumplida", description: "Seguimiento cuando una promesa vence sin pago registrado", needsDays: true },
   pago_recibido: { label: "Pago recibido", description: "Cuando se registra un pago" },
   mensaje_entrante: { label: "Mensaje entrante", description: "Respuesta automática por palabras clave", needsKeywords: true },
 };

@@ -20,7 +20,14 @@ import {
   type Tone,
 } from "@/lib/constants";
 import { date, daysBetween, money, percent, phone as formatPhone, startOfDay } from "@/lib/format";
-import { CLIENT_AMOUNT_TIERS, isSinglePayment, simulate, tieredMonthlyRate, type CommercialLimits } from "@/lib/loan";
+import {
+  CLIENT_AMOUNT_TIERS,
+  calculateLoanSettlement,
+  isSinglePayment,
+  simulate,
+  tieredMonthlyRate,
+  type CommercialLimits,
+} from "@/lib/loan";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Modal } from "@/components/ui/overlay";
@@ -576,19 +583,45 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
 
             {pendingLoan && (
               <Card>
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <Badge tone="info" dot>
-                      Solicitud en revisión
-                    </Badge>
-                    <h2 className="mt-2 text-[17px] font-semibold text-zinc-900">
-                      Préstamo {pendingLoan.code} · {money(pendingLoan.principal)}
-                    </h2>
-                    <p className="mt-1 text-[13.5px] text-zinc-500">
-                      Modalidad: {FREQUENCIES[pendingLoan.frequency]?.label ?? pendingLoan.frequency} · Total a pagar{" "}
-                      <span className="num font-medium text-zinc-800">{money(pendingLoan.totalAmount)}</span>. Un asesor
-                      confirmará el desembolso por WhatsApp.
-                    </p>
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <Badge tone="info" dot>
+                        Aprobado · Por desembolsar
+                      </Badge>
+                      <h2 className="mt-2 text-[17px] font-semibold text-zinc-900">
+                        Préstamo {pendingLoan.code} · {money(pendingLoan.principal)}
+                      </h2>
+                      <p className="mt-1 text-[13.5px] text-zinc-500">
+                        Modalidad: {FREQUENCIES[pendingLoan.frequency]?.label ?? pendingLoan.frequency} · Total a pagar{" "}
+                        <span className="num font-medium text-zinc-800">{money(pendingLoan.totalAmount)}</span>. Un asesor
+                        confirmará el desembolso por WhatsApp.
+                      </p>
+                    </div>
+                    <Button variant="secondary" size="sm" onClick={() => router.refresh()}>
+                      <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      Actualizar estado
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2 pt-1 text-[11.5px]">
+                    {[
+                      { label: "Solicitud", done: true, active: false },
+                      { label: "Evaluación", done: true, active: false },
+                      { label: "Aprobado", done: true, active: false },
+                      { label: "Desembolso", done: false, active: true },
+                    ].map((st, idx) => (
+                      <div key={st.label} className="space-y-1">
+                        <div
+                          className={`h-1.5 rounded-full ${
+                            st.done ? "bg-emerald-500" : st.active ? "bg-accent-500" : "bg-zinc-200"
+                          }`}
+                        />
+                        <div className="flex items-center gap-1 font-medium text-zinc-700">
+                          <span className="num text-zinc-400">{idx + 1}.</span>
+                          <span className="truncate">{st.label}</span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </Card>
@@ -618,12 +651,12 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
                       </div>
                       <div className="flex flex-wrap justify-end gap-2">
                         <Link
-                          href={`/prestamos/${activeLoan.id}/resumen`}
+                          href={`/prestamos/${activeLoan.id}/resumen?print=1`}
                           target="_blank"
                           className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-[13px] font-medium text-zinc-700 hover:bg-zinc-200/70"
                         >
                           <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          Hoja resumen
+                          Contrato / PDF
                         </Link>
                         <Button onClick={() => openPayModal()}>
                           <Receipt className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -666,6 +699,31 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
                         ) : (
                           <Badge tone="success">Al día</Badge>
                         )}
+                      </div>
+                    );
+                  })()}
+                  {(() => {
+                    const unpaidCount = activeLoan.schedule.filter((s) => s.status !== "pagada").length;
+                    if (unpaidCount <= 1) return null;
+                    const settle = calculateLoanSettlement(
+                      {
+                        startDate: activeLoan.startDate,
+                        disbursedAt: activeLoan.startDate,
+                        igvRate: data.chargeIgv ? data.limits.igvRate : 0,
+                        schedule: activeLoan.schedule,
+                      },
+                      new Date(),
+                    );
+                    if (settle.interestSavings <= 0.5) return null;
+                    return (
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/60 px-4 py-2.5 text-[12.5px] text-emerald-900">
+                        <div>
+                          <strong>¿Quieres cancelar hoy?</strong> Liquidación anticipada estimada:{" "}
+                          <span className="num font-semibold">{money(settle.totalSettlement)}</span>{" "}
+                          <span className="text-emerald-700">
+                            (ahorras <span className="num font-semibold">{money(settle.interestSavings)}</span> en intereses no devengados).
+                          </span>
+                        </div>
                       </div>
                     );
                   })()}
@@ -830,23 +888,68 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
 
             {!data.isClient && data.lead && (
               <Card>
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <Badge tone={stageTone(data.lead.stage)} dot>
-                      {stageLabel(data.lead.stage)}
-                    </Badge>
-                    <h2 className="text-[18px] font-semibold text-zinc-900">
-                      Solicitud {data.lead.code} · {money(data.lead.amount)}
-                    </h2>
-                    <p className="text-[13.5px] text-zinc-500">
-                      Tu registro ya está completo. Estamos evaluando tu solicitud y nos comunicaremos por WhatsApp.
-                      Puedes actualizar tus datos o ajustar el monto mientras tanto.
-                    </p>
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <Badge tone={stageTone(data.lead.stage)} dot>
+                        {stageLabel(data.lead.stage)}
+                      </Badge>
+                      <h2 className="text-[18px] font-semibold text-zinc-900">
+                        Solicitud {data.lead.code} · {money(data.lead.amount)}
+                      </h2>
+                      <p className="text-[13.5px] text-zinc-500">
+                        {data.lead.stage === "rechazado"
+                          ? "Tu solicitud no pudo ser aprobada en esta ocasión. Escríbenos por WhatsApp si deseas mayor detalle."
+                          : "Tu registro ya está completo. Estamos evaluando tu solicitud y nos comunicaremos por WhatsApp. Puedes actualizar tus datos o ajustar el monto mientras tanto."}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="secondary" size="sm" onClick={() => router.refresh()}>
+                        <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        Actualizar
+                      </Button>
+                      {!["rechazado", "convertido"].includes(data.lead.stage) && (
+                        <Button variant="secondary" size="sm" onClick={openLoanModal}>
+                          Ajustar monto / plazo
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  {!["rechazado", "convertido"].includes(data.lead.stage) && (
-                    <Button variant="secondary" onClick={openLoanModal}>
-                      Ajustar monto / plazo
-                    </Button>
+                  {data.lead.stage !== "rechazado" && (
+                    <div className="grid grid-cols-4 gap-2 pt-1 text-[11.5px]">
+                      {(() => {
+                        const stageRank: Record<string, number> = {
+                          nuevo: 1,
+                          contactado: 1,
+                          evaluacion: 2,
+                          aprobado: 3,
+                          convertido: 4,
+                        };
+                        const rank = stageRank[data.lead.stage] ?? 1;
+                        return [
+                          { label: "Recibida", step: 1 },
+                          { label: "Evaluación", step: 2 },
+                          { label: "Aprobada", step: 3 },
+                          { label: "Desembolso", step: 4 },
+                        ].map((s) => (
+                          <div key={s.label} className="space-y-1">
+                            <div
+                              className={`h-1.5 rounded-full ${
+                                rank > s.step
+                                  ? "bg-emerald-500"
+                                  : rank === s.step
+                                    ? "bg-accent-500"
+                                    : "bg-zinc-200"
+                              }`}
+                            />
+                            <div className="flex items-center gap-1 font-medium text-zinc-700">
+                              <span className="num text-zinc-400">{s.step}.</span>
+                              <span className="truncate">{s.label}</span>
+                            </div>
+                          </div>
+                        ));
+                      })()}
+                    </div>
                   )}
                 </div>
               </Card>

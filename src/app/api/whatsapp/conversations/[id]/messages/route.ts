@@ -1,10 +1,10 @@
 import { NextRequest } from "next/server";
-import { apiUser } from "@/lib/auth";
+import { apiPermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fail, ok } from "@/lib/http";
 
 export async function GET(req: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const user = await apiUser();
+  const user = await apiPermission("inbox:use");
   if (user instanceof Response) return user;
 
   const { id } = await context.params;
@@ -25,14 +25,24 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
   const afterDate = after ? new Date(after) : null;
   const validAfter = afterDate && !Number.isNaN(afterDate.getTime()) ? afterDate : null;
 
-  const messages = await db.message.findMany({
-    where: {
-      conversationId: id,
-      ...(validAfter ? { createdAt: { gt: validAfter } } : {}),
-    },
-    orderBy: { createdAt: "asc" },
-    include: { user: { select: { id: true, name: true } } },
-  });
+  const [messages, statusUpdates] = await Promise.all([
+    db.message.findMany({
+      where: {
+        conversationId: id,
+        ...(validAfter ? { createdAt: { gt: validAfter } } : {}),
+      },
+      orderBy: { createdAt: "asc" },
+      include: { user: { select: { id: true, name: true } } },
+    }),
+    validAfter
+      ? db.message.findMany({
+          where: { conversationId: id, direction: "out" },
+          orderBy: { createdAt: "desc" },
+          take: 30,
+          select: { id: true, status: true, error: true },
+        })
+      : Promise.resolve([]),
+  ]);
 
-  return ok({ messages, conversation: conv });
+  return ok({ messages, statusUpdates, conversation: conv });
 }

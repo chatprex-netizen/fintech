@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { apiUser } from "@/lib/auth";
 import { ok } from "@/lib/http";
 import { runScheduledAutomations } from "@/lib/automations";
+import { getSchedulerStatus } from "@/lib/scheduler";
 
 function safeEqual(a: string, b: string) {
   const bufA = Buffer.from(a);
@@ -22,5 +23,5 @@ export async function POST(req: NextRequest) {
   }
 
   const summary = await runScheduledAutomations();
-  return ok({ summary });
+  return ok({ summary, scheduler: getSchedulerStatus() });
 }

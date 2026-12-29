@@ -16,7 +16,7 @@ import { MinimalBarChart } from "@/components/reports/report-charts";
 
 export type ReportMetrics = Awaited<ReturnType<typeof import("@/lib/metrics").getBusinessMetrics>>;
 type TabKey = "comercial" | "cartera" | "resultados" | "morosidad" | "cobranza" | "mensajeria";
-type ExportTipo = "leads" | "clientes" | "prestamos" | "cuotas" | "pagos" | "gestiones" | "mensajes" | "cartera_vigente" | "morosidad" | "resultados";
+type ExportTipo = "leads" | "clientes" | "prestamos" | "cuotas" | "pagos" | "gestiones" | "mensajes" | "cartera_vigente" | "morosidad" | "resultados" | "flujo_caja";
 
 const PERIODS: { id: PeriodKey; label: string }[] = [
   { id: "7d", label: "7 días" },
@@ -84,25 +84,33 @@ export function ReportsView({
     router.replace(`/app/reportes?${p.toString()}`, { scroll: false });
   }
 
-  function exportHref(tipo: ExportTipo) {
-    const p = new URLSearchParams({ tipo, desde: from, hasta: to });
+  function exportHref(tipo: ExportTipo, formato: "csv" | "xls" = "csv") {
+    const p = new URLSearchParams({ tipo, desde: from, hasta: to, formato });
     return `/api/reports/export?${p.toString()}`;
   }
 
   function ExportButton({
     tipo,
-    label = "Exportar CSV",
+    label = "CSV",
   }: {
     tipo: ExportTipo;
     label?: string;
   }) {
     return (
-      <a href={exportHref(tipo)} download>
-        <Button variant="secondary" size="sm">
-          <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-          {label}
-        </Button>
-      </a>
+      <div className="inline-flex items-center gap-1.5">
+        <a href={exportHref(tipo, "csv")} download>
+          <Button variant="secondary" size="sm">
+            <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+            {label}
+          </Button>
+        </a>
+        <a href={exportHref(tipo, "xls")} download>
+          <Button variant="secondary" size="sm">
+            <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+            Excel
+          </Button>
+        </a>
+      </div>
     );
   }
 
@@ -114,6 +122,14 @@ export function ReportsView({
       <PageHeader
         title="Reportes"
         description="Indicadores comerciales, de cartera, cobranza y mensajería"
+        actions={
+          <a href={exportHref("flujo_caja", "xls")} download>
+            <Button variant="secondary" size="sm">
+              <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Flujo de caja 30d (Excel)
+            </Button>
+          </a>
+        }
       />
 
       {/* Selector de período */}

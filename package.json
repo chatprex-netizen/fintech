@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
     "db:push": "prisma db push",
     "db:bootstrap": "node prisma/bootstrap.mjs",
     "db:seed": "tsx prisma/seed.ts",

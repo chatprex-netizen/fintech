@@ -2,6 +2,7 @@ import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { metaConfig } from "@/lib/meta";
 import { getOrCreateConversation } from "@/lib/messaging";
+import { getWahaConfig } from "@/lib/waha";
 import { normalizePhone } from "@/lib/validation";
 import { InboxClient } from "@/components/inbox/inbox-client";
 import type { ConversationListItem } from "@/components/inbox/types";
@@ -23,7 +24,7 @@ export default async function ConversacionesPage({
     }
   }
 
-  const [conversationsRaw, abiertas, mias, sinAsignar, pendientes, cerradas, channelGroups, users, templates] =
+  const [conversationsRaw, abiertas, mias, sinAsignar, pendientes, cerradas, channelGroups, users, templates, wahaCfg] =
     await Promise.all([
       db.conversation.findMany({
         where: { status: "abierta" },
@@ -52,6 +53,7 @@ export default async function ConversacionesPage({
       db.template.findMany({
         orderBy: { name: "asc" },
       }),
+      getWahaConfig(),
     ]);
 
   const initialChannelCounts: Record<string, number> = {};
@@ -93,6 +95,7 @@ export default async function ConversacionesPage({
         status: t.status,
       }))}
       mockMode={metaConfig().mock}
+      wahaEnabled={wahaCfg.enabled}
     />
   );
 }

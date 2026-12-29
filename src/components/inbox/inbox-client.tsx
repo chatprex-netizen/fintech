@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -10,13 +11,20 @@ import {
   CheckCheck,
   FileText,
   Info,
+  Loader2,
   MessageCircle,
   PanelRight,
   Paperclip,
+  Plus,
+  RefreshCw,
+  RotateCcw,
   Search,
   Send,
+  Settings2,
   Slash,
   Sparkles,
+  Wifi,
+  WifiOff,
 } from "lucide-react";
 import { Avatar, Badge, EmptyState } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -97,6 +105,7 @@ export function InboxClient({
   users,
   templates,
   mockMode,
+  wahaEnabled = false,
 }: {
   initialConversations: ConversationListItem[];
   initialCounts: Counts;
@@ -106,6 +115,7 @@ export function InboxClient({
   users: UserOption[];
   templates: TemplateItem[];
   mockMode: boolean;
+  wahaEnabled?: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -124,8 +134,28 @@ export function InboxClient({
 
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [contextDrawerOpen, setContextDrawerOpen] = useState(false);
+
+  // Estado y sincronización WAHA
+  const [wahaStatus, setWahaStatus] = useState<{
+    status: string;
+    me?: { id?: string; pushName?: string } | null;
+    error?: string;
+  } | null>(null);
+  const [syncingWaha, setSyncingWaha] = useState(false);
+
+  // Modal nuevo chat (buscar lead/cliente o escribir número)
+  const [newChatOpen, setNewChatOpen] = useState(false);
+  const [newChatQuery, setNewChatQuery] = useState("");
+  const [newChatPhone, setNewChatPhone] = useState("");
+  const [newChatName, setNewChatName] = useState("");
+  const [contactHits, setContactHits] = useState<{
+    leads: { id: string; code: string; firstName: string; lastName: string; dni: string; phone: string; stage: string }[];
+    clients: { id: string; code: string; firstName: string; lastName: string; dni: string; phone: string; status: string }[];
+  }>({ leads: [], clients: [] });
+  const [creatingChat, setCreatingChat] = useState(false);
 
   // Simulador omnicanal en modo mock
   const [simOpen, setSimOpen] = useState(false);
@@ -208,7 +238,88 @@ export function InboxClient({
     }
   }, [selectedId, loadConversation]);
 
-  // Polling de nuevos mensajes cada 5 s
+  // Consultar estado WAHA al entrar en Conversaciones
+  const checkWahaStatus = useCallback(async () => {
+    if (!wahaEnabled) return;
+    try {
+      const res = await api<{ status: string; me?: { id?: string; pushName?: string } | null }>("/api/waha/session");
+      setWahaStatus({ status: res.status, me: res.me });
+    } catch (e) {
+      setWahaStatus({
+        status: "OFFLINE",
+        error: e instanceof Error ? e.message : "WAHA sin conexión",
+      });
+    }
+  }, [wahaEnabled]);
+
+  useEffect(() => {
+    if (!wahaEnabled) return;
+    checkWahaStatus();
+    const t = setInterval(checkWahaStatus, 30000);
+    return () => clearInterval(t);
+  }, [wahaEnabled, checkWahaStatus]);
+
+  async function handleSyncWaha() {
+    if (syncingWaha) return;
+    setSyncingWaha(true);
+    try {
+      const res = await api<{ syncedChats: number; syncedMessages: number }>("/api/waha/sync", {
+        method: "POST",
+      });
+      toast(`Sincronizados ${res.syncedChats} chats y ${res.syncedMessages} mensajes nuevos`);
+      await fetchList(tab, search);
+      if (selectedId) await loadConversation(selectedId);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "No se pudo sincronizar con WAHA", "error");
+    } finally {
+      setSyncingWaha(false);
+    }
+  }
+
+  // Buscar contactos CRM para el modal Nuevo chat
+  useEffect(() => {
+    if (!newChatOpen || !newChatQuery.trim()) {
+      setContactHits({ leads: [], clients: [] });
+      return;
+    }
+    const t = setTimeout(async () => {
+      try {
+        const res = await api<typeof contactHits>(
+          `/api/whatsapp/contacts?q=${encodeURIComponent(newChatQuery.trim())}`,
+        );
+        setContactHits(res);
+      } catch {
+        // silencioso
+      }
+    }, 200);
+    return () => clearTimeout(t);
+  }, [newChatOpen, newChatQuery]);
+
+  async function startNewConversation(opts: { phone: string; name?: string; leadId?: string; clientId?: string }) {
+    if (!opts.phone.trim() || creatingChat) return;
+    setCreatingChat(true);
+    try {
+      const res = await api<{ conversation: { id: string } }>("/api/whatsapp/conversations", {
+        method: "POST",
+        json: opts,
+      });
+      setNewChatOpen(false);
+      setNewChatQuery("");
+      setNewChatPhone("");
+      setNewChatName("");
+      setTab("abiertas");
+      setChannelFilter("todos");
+      setSelectedId(res.conversation.id);
+      await fetchList("abiertas", "", "todos", agentFilter);
+      await loadConversation(res.conversation.id);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "No se pudo abrir la conversación", "error");
+    } finally {
+      setCreatingChat(false);
+    }
+  }
+
+  // Polling de nuevos mensajes y actualizaciones de estado (ACKs) cada 5 s
   const lastMsgAt = messages[messages.length - 1]?.createdAt ?? null;
   useEffect(() => {
     if (!selectedId) return;
@@ -218,17 +329,27 @@ export function InboxClient({
         if (lastMsgAt) qs.set("after", lastMsgAt);
         const res = await api<{
           messages: MessageItem[];
+          statusUpdates?: { id: string; status: string; error: string | null }[];
           conversation: { status: string; unread: number; lastInboundAt: string | null; botPaused: boolean; assigneeId: string | null };
         }>(`/api/whatsapp/conversations/${selectedId}/messages?${qs.toString()}`);
 
-        if (res.messages.length > 0) {
+        if (res.messages.length > 0 || (res.statusUpdates && res.statusUpdates.length > 0)) {
+          const statusMap = new Map((res.statusUpdates ?? []).map((u) => [u.id, u]));
           setMessages((prev) => {
             const seen = new Set(prev.map((m) => m.id));
+            const updated = prev.map((m) => {
+              const st = statusMap.get(m.id);
+              return st && (st.status !== m.status || st.error !== m.error)
+                ? { ...m, status: st.status, error: st.error }
+                : m;
+            });
             const added = res.messages.filter((m) => !seen.has(m.id));
-            return added.length ? [...prev, ...added] : prev;
+            return added.length ? [...updated, ...added] : updated;
           });
-          scrollToBottom(true);
-          fetchList(tab, search);
+          if (res.messages.length > 0) {
+            scrollToBottom(true);
+            fetchList(tab, search);
+          }
         }
         setDetail((prev) =>
           prev
@@ -257,7 +378,7 @@ export function InboxClient({
   }, [text]);
 
   const isWhatsApp = (detail?.channel || "whatsapp") === "whatsapp";
-  const windowOpen = !isWhatsApp || checkWindowOpen(detail?.lastInboundAt);
+  const windowOpen = !isWhatsApp || wahaEnabled || checkWindowOpen(detail?.lastInboundAt);
   const canSendText = windowOpen || mockMode;
 
   const showQuickReplies = text.startsWith("/");
@@ -286,11 +407,11 @@ export function InboxClient({
     }
   }
 
-  async function handleSendText() {
-    if (!detail || !text.trim() || sending || !canSendText) return;
-    const body = text.trim();
+  async function handleSendText(overrideBody?: string) {
+    const body = (overrideBody ?? text).trim();
+    if (!detail || !body || sending || !canSendText) return;
     setSending(true);
-    setText("");
+    if (!overrideBody) setText("");
     try {
       const res = await api<{ ok: boolean; message: MessageItem; error?: string }>("/api/whatsapp/send", {
         method: "POST",
@@ -301,7 +422,7 @@ export function InboxClient({
       fetchList(tab, search);
       if (!res.ok) toast(res.error || "Error al enviar el mensaje", "error");
     } catch (e) {
-      setText(body);
+      if (!overrideBody) setText(body);
       toast(e instanceof Error ? e.message : "No se pudo enviar", "error");
     } finally {
       setSending(false);
@@ -369,7 +490,49 @@ export function InboxClient({
 
   return (
     <div className="flex flex-col gap-3">
-      {mockMode && (
+      {wahaEnabled && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/80 bg-white px-4 py-2 text-[12.5px]">
+          <div className="flex items-center gap-2">
+            {wahaStatus?.status === "WORKING" ? (
+              <>
+                <Wifi className="h-4 w-4 text-emerald-600" strokeWidth={1.75} />
+                <span className="font-medium text-emerald-800">
+                  WAHA conectado{wahaStatus.me?.pushName ? ` · ${wahaStatus.me.pushName}` : ""}
+                </span>
+              </>
+            ) : wahaStatus?.status === "SCAN_QR_CODE" || wahaStatus?.status === "STARTING" ? (
+              <>
+                <AlertCircle className="h-4 w-4 text-amber-600" strokeWidth={1.75} />
+                <span className="font-medium text-amber-800">WAHA esperando escaneo de código QR</span>
+              </>
+            ) : (
+              <>
+                <WifiOff className="h-4 w-4 text-rose-600" strokeWidth={1.75} />
+                <span className="font-medium text-rose-700">
+                  {wahaStatus ? `WAHA desconectado (${wahaStatus.status})` : "Verificando conexión WAHA..."}
+                </span>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {wahaStatus?.status === "WORKING" && (
+              <Button size="sm" variant="secondary" loading={syncingWaha} onClick={handleSyncWaha}>
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Sincronizar chats
+              </Button>
+            )}
+            <Link
+              href="/app/configuracion"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[12px] font-medium text-zinc-700 hover:bg-zinc-100"
+            >
+              <Settings2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Configurar WAHA
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {mockMode && !wahaEnabled && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50/80 px-4 py-2 text-[12.5px] text-amber-800">
           <div className="flex items-center gap-2">
             <Info className="h-4 w-4 shrink-0 text-amber-600" strokeWidth={1.75} />
@@ -397,12 +560,18 @@ export function InboxClient({
           )}
         >
           <div className="space-y-3 p-3.5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div>
                 <h1 className="text-[16px] font-semibold tracking-tight text-zinc-900">Conversaciones</h1>
                 <p className="text-[11.5px] text-zinc-400">Bandeja omnicanal multi-agente</p>
               </div>
-              <span className="num text-[12px] text-zinc-400">{counts[tab]}</span>
+              <div className="flex items-center gap-1.5">
+                <span className="num text-[12px] text-zinc-400">{counts[tab]}</span>
+                <Button size="sm" variant="secondary" onClick={() => setNewChatOpen(true)} title="Iniciar nueva conversación">
+                  <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+                  Nuevo
+                </Button>
+              </div>
             </div>
 
             {/* Filtro de canales */}
@@ -711,6 +880,22 @@ export function InboxClient({
                               </>
                             )}
                           </div>
+                          {isOut && m.status === "fallido" && (
+                            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-red-200/70 pt-1 text-[11px] text-red-700">
+                              <span className="truncate">{m.error || "No se pudo enviar"}</span>
+                              {m.type === "text" && (
+                                <button
+                                  type="button"
+                                  disabled={sending}
+                                  onClick={() => handleSendText(m.body)}
+                                  className="inline-flex shrink-0 items-center gap-1 font-medium text-red-800 hover:underline"
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                  Reintentar
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
@@ -784,18 +969,27 @@ export function InboxClient({
                     <Slash className="h-4 w-4" strokeWidth={1.75} />
                   </Button>
                   <label
-                    title="Enviar imagen o archivo (WAHA)"
-                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+                    title="Enviar imagen o PDF (WAHA)"
+                    className={cn(
+                      "inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900",
+                      uploadingMedia && "pointer-events-none opacity-60",
+                    )}
                   >
-                    <Paperclip className="h-4 w-4" strokeWidth={1.75} />
+                    {uploadingMedia ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-accent-600" strokeWidth={1.75} />
+                    ) : (
+                      <Paperclip className="h-4 w-4" strokeWidth={1.75} />
+                    )}
                     <input
                       type="file"
-                      accept="image/*,.pdf,.doc,.docx,audio/*"
+                      accept="image/jpeg,image/png,image/webp,.pdf"
                       className="sr-only"
+                      disabled={uploadingMedia}
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         e.target.value = "";
                         if (!file || !selectedId) return;
+                        setUploadingMedia(true);
                         try {
                           const fd = new FormData();
                           fd.set("file", file);
@@ -804,13 +998,27 @@ export function InboxClient({
                             method: "POST",
                             body: fd,
                           });
-                          const json = await res.json();
+                          const json = (await res.json()) as {
+                            ok?: boolean;
+                            message?: MessageItem;
+                            error?: string;
+                          };
                           if (!res.ok) throw new Error(json?.error || "No se pudo enviar el archivo");
+                          if (json.message) {
+                            setMessages((prev) => [...prev, json.message!]);
+                            scrollToBottom(true);
+                          }
                           setText("");
-                          toast("Archivo enviado por WhatsApp");
-                          router.refresh();
+                          fetchList(tab, search);
+                          if (json.ok === false) {
+                            toast(json.error || "El archivo se guardó pero WAHA reportó un error", "error");
+                          } else {
+                            toast("Archivo enviado por WhatsApp");
+                          }
                         } catch (err) {
                           toast(err instanceof Error ? err.message : "Error enviando archivo", "error");
+                        } finally {
+                          setUploadingMedia(false);
                         }
                       }}
                     />
@@ -854,7 +1062,7 @@ export function InboxClient({
                   />
                   <Button
                     size="icon"
-                    onClick={handleSendText}
+                    onClick={() => handleSendText()}
                     loading={sending}
                     disabled={!canSendText || !text.trim()}
                     title="Enviar"
@@ -918,6 +1126,105 @@ export function InboxClient({
           }}
         />
       )}
+
+      {/* Modal nueva conversación (buscar cliente/lead o escribir número) */}
+      <Modal
+        open={newChatOpen}
+        onClose={() => setNewChatOpen(false)}
+        title="Nueva conversación de WhatsApp"
+        description="Busca un cliente o lead registrado en Fintech, o ingresa un número de WhatsApp directamente."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setNewChatOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              loading={creatingChat}
+              disabled={!newChatPhone.trim()}
+              onClick={() => startNewConversation({ phone: newChatPhone, name: newChatName })}
+            >
+              Abrir chat
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1 block text-[12.5px] font-medium text-zinc-700">
+              Buscar en Clientes o Leads (nombre, DNI, teléfono)
+            </label>
+            <Input
+              value={newChatQuery}
+              onChange={(e) => setNewChatQuery(e.target.value)}
+              placeholder="Ej. María, 45678912 o 987654321"
+            />
+            {(contactHits.clients.length > 0 || contactHits.leads.length > 0) && (
+              <div className="mt-2 max-h-44 divide-y divide-zinc-100 overflow-y-auto rounded-lg border border-zinc-200">
+                {contactHits.clients.map((c) => (
+                  <button
+                    key={`c-${c.id}`}
+                    type="button"
+                    onClick={() =>
+                      startNewConversation({
+                        phone: c.phone,
+                        name: `${c.firstName} ${c.lastName}`,
+                        clientId: c.id,
+                      })
+                    }
+                    className="flex w-full items-center justify-between px-3 py-2 text-left text-[12.5px] hover:bg-zinc-50"
+                  >
+                    <div>
+                      <span className="font-medium text-zinc-900">
+                        {c.firstName} {c.lastName}
+                      </span>
+                      <span className="ml-2 text-zinc-400">Cliente · {c.code}</span>
+                    </div>
+                    <span className="num text-zinc-600">{c.phone}</span>
+                  </button>
+                ))}
+                {contactHits.leads.map((l) => (
+                  <button
+                    key={`l-${l.id}`}
+                    type="button"
+                    onClick={() =>
+                      startNewConversation({
+                        phone: l.phone,
+                        name: `${l.firstName} ${l.lastName}`,
+                        leadId: l.id,
+                      })
+                    }
+                    className="flex w-full items-center justify-between px-3 py-2 text-left text-[12.5px] hover:bg-zinc-50"
+                  >
+                    <div>
+                      <span className="font-medium text-zinc-900">
+                        {l.firstName} {l.lastName}
+                      </span>
+                      <span className="ml-2 text-zinc-400">Lead · {l.code}</span>
+                    </div>
+                    <span className="num text-zinc-600">{l.phone}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-zinc-100 pt-3">
+            <p className="mb-2 text-[12px] font-medium text-zinc-500">O inicia chat por número</p>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <Input
+                value={newChatPhone}
+                onChange={(e) => setNewChatPhone(e.target.value)}
+                placeholder="987654321 o 51987654321"
+              />
+              <Input
+                value={newChatName}
+                onChange={(e) => setNewChatName(e.target.value)}
+                placeholder="Nombre (opcional)"
+              />
+            </div>
+          </div>
+        </div>
+      </Modal>
 
       {/* Modal de simulador omnicanal (solo modo mock) */}
       <Modal
