@@ -4,6 +4,9 @@ import { daysPastDue, outstanding, renewalRequirements } from "./lending";
 import { getSettings } from "./records";
 import { suggestWhatsappReply } from "./ai";
 import { sendText } from "./messaging";
+import { simulateHumanTypingDelay } from "./waha";
+
+const activeAutoReplies = new Set<string>();
 
 export async function buildConversationSuggestion(conversationId: string) {
   const conv = await db.conversation.findUniqueOrThrow({
@@ -62,9 +65,16 @@ export async function buildConversationSuggestion(conversationId: string) {
   });
 }
 
-/** Responde automáticamente con IA cuando el bot no está pausado y ninguna regla estática respondió en los últimos segundos. */
-export async function runAiAutoReply(conversationId: string) {
+/** Responde automáticamente con IA con retardo humano (10–30 s) + indicador "escribiendo..." en WAHA. */
+export async function runAiAutoReply(
+  conversationId: string,
+  opts: { skipDelay?: boolean; minDelaySec?: number; maxDelaySec?: number } = {},
+) {
+  if (activeAutoReplies.has(conversationId)) return;
+  activeAutoReplies.add(conversationId);
+
   try {
+    const startedAt = new Date();
     const conv = await db.conversation.findUnique({
       where: { id: conversationId },
       select: { id: true, phone: true, name: true, botPaused: true, leadId: true, clientId: true },
@@ -83,8 +93,31 @@ export async function runAiAutoReply(conversationId: string) {
     });
     if (recentAuto) return;
 
+    // Generar respuesta primero para que el tiempo de IA no sume latencia extra sobre el delay
     const suggestion = await buildConversationSuggestion(conv.id);
     if (!suggestion.reply) return;
+
+    // Simular lectura + "escribiendo..." aleatorio entre 10 y 30 segundos (anti-detección bot)
+    if (!opts.skipDelay) {
+      await simulateHumanTypingDelay(conv.phone, {
+        minSec: opts.minDelaySec ?? 10,
+        maxSec: opts.maxDelaySec ?? 30,
+      });
+
+      // Re-verificar si un agente humano intervino o pausó el bot durante la espera
+      const [freshConv, agentReplied] = await Promise.all([
+        db.conversation.findUnique({ where: { id: conv.id }, select: { botPaused: true } }),
+        db.message.findFirst({
+          where: {
+            conversationId: conv.id,
+            direction: "out",
+            createdAt: { gte: startedAt },
+          },
+          select: { id: true },
+        }),
+      ]);
+      if (!freshConv || freshConv.botPaused || agentReplied) return;
+    }
 
     await sendText(conv.phone, suggestion.reply, {
       leadId: conv.leadId ?? undefined,
@@ -100,5 +133,7 @@ export async function runAiAutoReply(conversationId: string) {
     }
   } catch (e) {
     console.error("[whatsapp-ai] error", e);
+  } finally {
+    activeAutoReplies.delete(conversationId);
   }
 }

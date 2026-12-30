@@ -1,8 +1,9 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { Fingerprint } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
@@ -23,6 +24,89 @@ function ClientLoginContent() {
   const [resendingEmail, setResendingEmail] = useState(false);
   const [resendOk, setResendOk] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricLoading, setBiometricLoading] = useState(false);
+
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      window.PublicKeyCredential &&
+      typeof window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function"
+    ) {
+      window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+        .then((ok) => setBiometricAvailable(ok))
+        .catch(() => setBiometricAvailable(false));
+    }
+  }, []);
+
+  async function loginWithBiometrics() {
+    setError(null);
+    setBiometricLoading(true);
+    try {
+      const qs = dni.length === 8 ? `?dni=${encodeURIComponent(dni)}` : "";
+      const { options } = await api<{
+        options: {
+          challenge: string;
+          rpId: string;
+          timeout: number;
+          userVerification: UserVerificationRequirement;
+          allowCredentials: { type: "public-key"; id: string }[];
+        };
+      }>(`/api/client-auth/passkey/login${qs}`);
+
+      const toBytes = (b64url: string) => {
+        const padded = b64url.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (b64url.length % 4)) % 4);
+        const bin = atob(padded);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      };
+      const toB64Url = (buf: ArrayBuffer) => {
+        const bytes = new Uint8Array(buf);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      };
+
+      const assertion = (await navigator.credentials.get({
+        publicKey: {
+          challenge: toBytes(options.challenge) as BufferSource,
+          rpId: options.rpId,
+          timeout: options.timeout,
+          userVerification: options.userVerification,
+          allowCredentials: options.allowCredentials.map((c) => ({
+            type: "public-key",
+            id: toBytes(c.id) as BufferSource,
+          })),
+        },
+      })) as PublicKeyCredential | null;
+
+      if (!assertion) throw new Error("Verificación biométrica cancelada.");
+      const res = assertion.response as AuthenticatorAssertionResponse;
+
+      await api("/api/client-auth/passkey/login", {
+        method: "POST",
+        json: {
+          credentialId: toB64Url(assertion.rawId),
+          clientDataJSON: toB64Url(res.clientDataJSON),
+          authenticatorData: toB64Url(res.authenticatorData),
+          signature: toB64Url(res.signature),
+        },
+      });
+
+      router.push("/cuenta");
+      router.refresh();
+    } catch (err) {
+      const msg =
+        err instanceof DOMException && err.name === "NotAllowedError"
+          ? "No se completó la verificación con huella. Intenta nuevamente o usa tu contraseña."
+          : err instanceof Error
+            ? err.message
+            : "No se pudo ingresar con huella digital";
+      setError(msg);
+      setBiometricLoading(false);
+    }
+  }
 
   // Activación para cuentas sin contraseña
   const [phone, setPhone] = useState("");
@@ -158,6 +242,19 @@ function ClientLoginContent() {
           <Button type="submit" size="lg" className="w-full justify-center" loading={loading}>
             Ingresar a Mi cuenta
           </Button>
+          {biometricAvailable && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="w-full justify-center"
+              loading={biometricLoading}
+              onClick={loginWithBiometrics}
+            >
+              <Fingerprint className="h-4 w-4 text-accent-600" strokeWidth={1.75} />
+              Ingresar con huella / Face ID
+            </Button>
+          )}
         </form>
       ) : (
         <form onSubmit={submitActivate} className="space-y-4">

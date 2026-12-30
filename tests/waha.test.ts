@@ -4,6 +4,7 @@ import {
   extractWahaPhone,
   mapWahaAckToStatus,
   normalizeWahaPhone,
+  pickRandomDelayMs,
   toWahaChatId,
 } from "../src/lib/waha";
 
@@ -47,4 +48,11 @@ test("mapWahaAckToStatus maps WhatsApp ACK numbers to message statuses", () => {
   assert.equal(mapWahaAckToStatus(4), "leido");
   assert.equal(mapWahaAckToStatus(0), null);
   assert.equal(mapWahaAckToStatus(undefined), null);
+});
+
+test("pickRandomDelayMs stays strictly within [10s, 30s] bounds", () => {
+  for (let i = 0; i < 50; i++) {
+    const ms = pickRandomDelayMs(10, 30);
+    assert.ok(ms >= 10_000 && ms <= 30_000, `Expected 10000..30000 ms, got ${ms}`);
+  }
 });

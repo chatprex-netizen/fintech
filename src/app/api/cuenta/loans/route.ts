@@ -5,7 +5,9 @@ import { fail, ok, parseBody } from "@/lib/http";
 import { effectiveMonthlyRate, getCommercialLimits, isSinglePayment, maxAmountForPaidLoans } from "@/lib/loan";
 import { createLoan, registerPayment, renewalRequirements } from "@/lib/lending";
 import { getSettings, logActivity } from "@/lib/records";
-import { notifyTeamViaWaha } from "@/lib/waha";
+import { getOrCreateConversation } from "@/lib/messaging";
+import { getWahaConfig, notifyTeamViaWaha } from "@/lib/waha";
+import { buildClientLoanConfirmMessage, buildWhatsappConfirmUrl } from "@/lib/whatsapp-confirm";
 import { PAYMENT_METHODS, PURPOSES } from "@/lib/constants";
 
 const requestSchema = z.object({
@@ -136,11 +138,41 @@ export async function POST(req: Request) {
       clientId: client.id,
     });
 
-    await notifyTeamViaWaha(
-      `🔁 *Renovación solicitada desde Mi cuenta*\nCliente: ${client.firstName} ${client.lastName} (DNI ${client.dni})\nPréstamo: ${activeLoan.code} → ${newLoan.code}\nMonto: S/ ${d.amount.toFixed(2)}`,
+    await getOrCreateConversation(client.phone, {
+      clientId: client.id,
+      name: `${client.firstName} ${client.lastName}`,
+    });
+
+    const wahaCfg = await getWahaConfig();
+    const whatsappSummaryText = buildClientLoanConfirmMessage({
+      code: newLoan.code,
+      fullName: `${client.firstName} ${client.lastName}`,
+      dni: client.dni,
+      phone: client.phone,
+      email: client.email,
+      amount: d.amount,
+      frequency: d.frequency,
+      installments: instCount,
+      purpose: d.purpose,
+      monthlyIncome: client.monthlyIncome,
+      employment: client.employment,
+      district: client.district,
+      disbursementBank: client.disbursementBank,
+      isRenewal: true,
+    });
+    const whatsappConfirmUrl = buildWhatsappConfirmUrl(
+      wahaCfg.adminNotifyPhone || settings.company_phone,
+      whatsappSummaryText,
     );
 
-    return ok({ ok: true, mode: "renewed", code: newLoan.code, loanId: newLoan.id }, { status: 201 });
+    await notifyTeamViaWaha(
+      `🔁 *Renovación solicitada desde Mi cuenta*\n• Cliente: ${client.firstName} ${client.lastName} (DNI ${client.dni})\n• Celular: ${client.phone}\n• Préstamo: ${activeLoan.code} → ${newLoan.code}\n• Monto: S/ ${d.amount.toFixed(2)}\n• Modalidad: ${d.frequency} (${instCount} cuota/s)`,
+    );
+
+    return ok(
+      { ok: true, mode: "renewed", code: newLoan.code, loanId: newLoan.id, whatsappConfirmUrl, whatsappSummaryText },
+      { status: 201 },
+    );
   }
 
   // Caso 2: Sin préstamo activo (primer préstamo o ya canceló el anterior)
@@ -163,5 +195,39 @@ export async function POST(req: Request) {
     clientId: client.id,
   });
 
-  return ok({ ok: true, mode: "created", code: newLoan.code, loanId: newLoan.id }, { status: 201 });
+  await getOrCreateConversation(client.phone, {
+    clientId: client.id,
+    name: `${client.firstName} ${client.lastName}`,
+  });
+
+  const wahaCfg = await getWahaConfig();
+  const whatsappSummaryText = buildClientLoanConfirmMessage({
+    code: newLoan.code,
+    fullName: `${client.firstName} ${client.lastName}`,
+    dni: client.dni,
+    phone: client.phone,
+    email: client.email,
+    amount: d.amount,
+    frequency: d.frequency,
+    installments: instCount,
+    purpose: d.purpose,
+    monthlyIncome: client.monthlyIncome,
+    employment: client.employment,
+    district: client.district,
+    disbursementBank: client.disbursementBank,
+    isRenewal: Boolean(lastPaid),
+  });
+  const whatsappConfirmUrl = buildWhatsappConfirmUrl(
+    wahaCfg.adminNotifyPhone || settings.company_phone,
+    whatsappSummaryText,
+  );
+
+  await notifyTeamViaWaha(
+    `🆕 *Solicitud de préstamo desde Mi cuenta (${newLoan.code})*\n• Cliente: ${client.firstName} ${client.lastName} (DNI ${client.dni})\n• Celular: ${client.phone}\n• Monto: S/ ${d.amount.toFixed(2)}\n• Modalidad: ${d.frequency} (${instCount} cuota/s)`,
+  );
+
+  return ok(
+    { ok: true, mode: "created", code: newLoan.code, loanId: newLoan.id, whatsappConfirmUrl, whatsappSummaryText },
+    { status: 201 },
+  );
 }

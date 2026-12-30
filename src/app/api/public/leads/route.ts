@@ -12,7 +12,8 @@ import { scoreLead } from "@/lib/scoring";
 import { getSettings, logActivity, nextCode } from "@/lib/records";
 import { getOrCreateConversation } from "@/lib/messaging";
 import { fireAutomation } from "@/lib/automations";
-import { notifyTeamViaWaha } from "@/lib/waha";
+import { getWahaConfig, notifyTeamViaWaha } from "@/lib/waha";
+import { buildClientLoanConfirmMessage, buildWhatsappConfirmUrl } from "@/lib/whatsapp-confirm";
 import { notifyLeadReceived, notifyRegistrationConfirm } from "@/lib/notifications";
 import { resolveSmtpConfig } from "@/lib/mailer";
 import { checkRateLimit, getClientIp } from "../_lib/rate-limit";
@@ -444,8 +445,30 @@ export async function POST(req: Request) {
     await fireAutomation("lead_creado", { leadId: lead.id });
   }
 
+  const wahaCfg = await getWahaConfig();
+  const requestedFrequency = str(fd, "frequency") || undefined;
+  const whatsappSummaryText = buildClientLoanConfirmMessage({
+    code: lead.code,
+    fullName: `${lead.firstName} ${lead.lastName}`,
+    dni: lead.dni,
+    phone: data.phone,
+    email: data.email,
+    amount: lead.amount,
+    frequency: requestedFrequency,
+    installments: lead.installments,
+    purpose: data.purpose,
+    monthlyIncome: data.monthlyIncome,
+    employment: data.employment,
+    district: data.district,
+    disbursementBank: data.disbursementBank,
+  });
+  const whatsappConfirmUrl = buildWhatsappConfirmUrl(
+    wahaCfg.adminNotifyPhone || settings.company_phone,
+    whatsappSummaryText,
+  );
+
   await notifyTeamViaWaha(
-    `🆕 *Nueva solicitud de préstamo*\nCódigo: ${lead.code}\nCliente: ${lead.firstName} ${lead.lastName} (DNI ${lead.dni})\nCelular: ${data.phone}\nMonto: S/ ${lead.amount.toFixed(2)} (${lead.installments} cuota/s)`,
+    `🆕 *Nueva solicitud de préstamo (${lead.code})*\n• Titular: ${lead.firstName} ${lead.lastName}\n• DNI: ${lead.dni}\n• Celular: ${data.phone}\n• Correo: ${data.email}\n• Monto: S/ ${lead.amount.toFixed(2)}\n• Plazo: ${requestedFrequency ? requestedFrequency.replace("_", " ") : `${lead.installments} cuota(s)`}\n• Distrito: ${data.district || "—"}\n• Ingreso: ${data.monthlyIncome ? `S/ ${data.monthlyIncome.toFixed(2)}` : "—"}`,
   );
 
   // Enviar confirmación prioritaria por correo + notificación adicional por WhatsApp
@@ -484,5 +507,7 @@ export async function POST(req: Request) {
     updated: Boolean(existingLead),
     requiresEmailConfirmation: Boolean(emailVerifyToken),
     email: data.email,
+    whatsappConfirmUrl,
+    whatsappSummaryText,
   });
 }

@@ -504,3 +504,19 @@ model RiskAlert {
   @@index([phone])
   @@index([active])
 }
+
+// ---------------------------------------------------------------- Biometría WebAuthn (Huella / Face ID)
+
+model ClientPasskey {
+  id            String    @id @default(cuid())
+  dni           String
+  credentialId  String    @unique // base64url
+  publicKeySpki String    // base64 DER SubjectPublicKeyInfo
+  algorithm     Int       @default(-7) // -7 = ES256, -257 = RS256
+  counter       Int       @default(0)
+  deviceName    String    @default("Dispositivo móvil")
+  lastUsedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([dni])
+}

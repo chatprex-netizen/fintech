@@ -13,6 +13,7 @@ import { db } from "./db";
 import { addDays, date, money, startOfDay } from "./format";
 import { refreshAllLoans } from "./lending";
 import { isWindowOpen, sendTemplate, sendText } from "./messaging";
+import { simulateHumanTypingDelay } from "./waha";
 
 type Ctx = Record<string, string>;
 type Target = { phone: string; key: string; ctx: Ctx; leadId?: string; clientId?: string; name?: string };
@@ -80,6 +81,20 @@ export async function fireAutomation(
         if (keywords.length && !keywords.some((k) => text.includes(k))) continue;
         const conv = await db.conversation.findUnique({ where: { id: payload.conversationId } });
         if (!conv || conv.botPaused) continue;
+
+        const startedAt = new Date();
+        await simulateHumanTypingDelay(conv.phone, { minSec: 10, maxSec: 30 });
+
+        // Verificar que ningún agente humano haya respondido mientras simulaba escribir
+        const [freshConv, agentReplied] = await Promise.all([
+          db.conversation.findUnique({ where: { id: conv.id }, select: { botPaused: true } }),
+          db.message.findFirst({
+            where: { conversationId: conv.id, direction: "out", createdAt: { gte: startedAt } },
+            select: { id: true },
+          }),
+        ]);
+        if (!freshConv || freshConv.botPaused || agentReplied) continue;
+
         target = {
           phone: conv.phone,
           key: `msg:${conv.id}:${Date.now()}`,

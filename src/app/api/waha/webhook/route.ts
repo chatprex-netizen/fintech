@@ -205,11 +205,18 @@ export async function POST(req: Request) {
     });
 
     if (!res.duplicate) {
-      await fireAutomation("mensaje_entrante", {
-        conversationId: res.conversation.id,
-        text: textBody,
-      });
-      await runAiAutoReply(res.conversation.id);
+      // Ejecutar en segundo plano para responder 200 OK inmediato a WAHA (evita reintentos por el delay 10-30s)
+      void (async () => {
+        try {
+          await fireAutomation("mensaje_entrante", {
+            conversationId: res.conversation.id,
+            text: textBody,
+          });
+          await runAiAutoReply(res.conversation.id);
+        } catch (bgErr) {
+          console.error("[waha/webhook] auto-reply background error:", bgErr);
+        }
+      })();
     }
 
     return ok({ received: true, messageId: res.message.id, type: msgType, hasMedia: Boolean(mediaUrl) });

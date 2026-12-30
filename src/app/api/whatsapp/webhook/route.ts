@@ -129,11 +129,13 @@ export async function POST(req: NextRequest) {
             waMessageId: ev.message.mid,
           });
           if (!res.duplicate) {
-            await fireAutomation("mensaje_entrante", {
-              conversationId: res.conversation.id,
-              text: body,
-            });
-            await runAiAutoReply(res.conversation.id);
+            void (async () => {
+              await fireAutomation("mensaje_entrante", {
+                conversationId: res.conversation.id,
+                text: body,
+              });
+              await runAiAutoReply(res.conversation.id);
+            })();
           }
         }
       }
@@ -158,11 +160,13 @@ export async function POST(req: NextRequest) {
             waMessageId: m.id,
           });
           if (!res.duplicate) {
-            await fireAutomation("mensaje_entrante", {
-              conversationId: res.conversation.id,
-              text: body,
-            });
-            await runAiAutoReply(res.conversation.id);
+            void (async () => {
+              await fireAutomation("mensaje_entrante", {
+                conversationId: res.conversation.id,
+                text: body,
+              });
+              await runAiAutoReply(res.conversation.id);
+            })();
           }
         }
 

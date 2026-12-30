@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, FileText, History, Home, LogOut, Menu, Receipt, RefreshCw, Sparkles, UserRound, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, FileText, History, Home, LogOut, Menu, MessageCircle, Receipt, RefreshCw, Sparkles, UserRound, X } from "lucide-react";
 import { api } from "@/lib/api-client";
 import {
   DISBURSEMENT_BANKS,
@@ -39,6 +39,7 @@ import { PortalLogo } from "./portal-chrome";
 import { PlatformActionsSection } from "./platform-actions-section";
 import { ClientYapePlinPay } from "./client-yape-plin-pay";
 import { ClientExtendPanel } from "./client-extend-panel";
+import { PasskeyManager } from "./passkey-manager";
 import type { PaymentPlatformConfig, PaymentPlatformId } from "@/lib/payment-config";
 
 export type ClientPortalData = {
@@ -178,6 +179,7 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
   const [payMethod, setPayMethod] = useState("yape");
   const [payRef, setPayRef] = useState("");
   const [submittingLoan, setSubmittingLoan] = useState(false);
+  const [recentWhatsappConfirmUrl, setRecentWhatsappConfirmUrl] = useState<string | null>(null);
 
   // Modal pago multiplataforma desde Mi cuenta
   const [payModal, setPayModal] = useState(false);
@@ -371,7 +373,7 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
     e.preventDefault();
     setSubmittingLoan(true);
     try {
-      const res = await api<{ code: string; mode: string }>("/api/cuenta/loans", {
+      const res = await api<{ code: string; mode: string; whatsappConfirmUrl?: string | null }>("/api/cuenta/loans", {
         method: "POST",
         json: {
           amount: reqAmount,
@@ -394,6 +396,9 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
             ? `Solicitud ${res.code} actualizada`
             : `Solicitud ${res.code} enviada`,
       );
+      if (res.whatsappConfirmUrl) {
+        setRecentWhatsappConfirmUrl(res.whatsappConfirmUrl);
+      }
       setLoanModal(false);
       router.refresh();
     } catch (err) {
@@ -549,6 +554,28 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
             </div>
           </div>
         </div>
+
+        <PasskeyManager compact />
+
+        {recentWhatsappConfirmUrl && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-[13px] text-emerald-900">
+            <div>
+              <p className="font-semibold">¡Solicitud confirmada! Abre tu chat de WhatsApp</p>
+              <p className="text-[12px] text-emerald-700">
+                Envíanos el resumen prellenado con tus datos, monto y plazo para agilizar tu evaluación.
+              </p>
+            </div>
+            <a
+              href={recentWhatsappConfirmUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-emerald-700"
+            >
+              <MessageCircle className="h-4 w-4" strokeWidth={2} />
+              Confirmar por WhatsApp
+            </a>
+          </div>
+        )}
 
         <UnderlineTabs
           value={tab}
@@ -1123,6 +1150,7 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
 
         {tab === "datos" && (
           <div className="space-y-5">
+            <PasskeyManager />
             <Card>
               <CardHeader
                 title="Actualizar información"

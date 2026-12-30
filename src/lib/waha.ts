@@ -281,6 +281,109 @@ export async function notifyTeamViaWaha(message: string): Promise<void> {
   }
 }
 
+/** Genera un retardo aleatorio en milisegundos dentro de [minSec, maxSec] segundos. */
+export function pickRandomDelayMs(minSec = 10, maxSec = 30): number {
+  const low = Math.max(0, Math.min(minSec, maxSec));
+  const high = Math.max(low, maxSec);
+  const seconds = low + Math.random() * (high - low);
+  return Math.round(seconds * 1000);
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Marca el chat como visto en WAHA (mejor esfuerzo). */
+export async function wahaSendSeen(phone: string): Promise<void> {
+  try {
+    const cfg = await getWahaConfig();
+    if (!cfg.enabled) return;
+    await fetch(`${cfg.url}/api/sendSeen`, {
+      method: "POST",
+      headers: wahaHeaders(cfg),
+      signal: AbortSignal.timeout(5000),
+      body: JSON.stringify({ session: cfg.session, chatId: toWahaChatId(phone) }),
+    }).catch(() => null);
+  } catch {
+    // silencioso
+  }
+}
+
+/** Activa el indicador "escribiendo..." en WhatsApp vía WAHA. */
+export async function wahaStartTyping(phone: string): Promise<void> {
+  try {
+    const cfg = await getWahaConfig();
+    if (!cfg.enabled) return;
+    await fetch(`${cfg.url}/api/startTyping`, {
+      method: "POST",
+      headers: wahaHeaders(cfg),
+      signal: AbortSignal.timeout(5000),
+      body: JSON.stringify({ session: cfg.session, chatId: toWahaChatId(phone) }),
+    }).catch(() => null);
+  } catch {
+    // silencioso
+  }
+}
+
+/** Detiene el indicador "escribiendo..." en WhatsApp vía WAHA. */
+export async function wahaStopTyping(phone: string): Promise<void> {
+  try {
+    const cfg = await getWahaConfig();
+    if (!cfg.enabled) return;
+    await fetch(`${cfg.url}/api/stopTyping`, {
+      method: "POST",
+      headers: wahaHeaders(cfg),
+      signal: AbortSignal.timeout(5000),
+      body: JSON.stringify({ session: cfg.session, chatId: toWahaChatId(phone) }),
+    }).catch(() => null);
+  } catch {
+    // silencioso
+  }
+}
+
+/**
+ * Simula comportamiento humano antes de enviar una respuesta automática:
+ * 1. Pausa breve de lectura (25% del tiempo) + marca visto (`sendSeen`).
+ * 2. Activa "escribiendo..." (`startTyping`) durante el 75% restante (refrescando si supera 10 s).
+ * 3. Detiene "escribiendo..." (`stopTyping`) justo antes de enviar el mensaje.
+ * Duración total aleatoria entre 10 y 30 segundos por defecto.
+ */
+export async function simulateHumanTypingDelay(
+  phone: string,
+  opts: { minSec?: number; maxSec?: number } = {},
+): Promise<number> {
+  const minSec = opts.minSec ?? 10;
+  const maxSec = opts.maxSec ?? 30;
+  const totalMs = pickRandomDelayMs(minSec, maxSec);
+  if (totalMs <= 0) return 0;
+
+  const isWhatsappPhone = /^\d{9,15}$/.test(normalizeWahaPhone(phone)) && !phone.includes(":");
+  if (!isWhatsappPhone) {
+    await sleep(totalMs);
+    return totalMs;
+  }
+
+  // Fase 1: pausa breve de lectura (2–6 s aprox., 25% del total)
+  const readMs = Math.min(6000, Math.max(1500, Math.round(totalMs * 0.25)));
+  const typingMs = Math.max(1000, totalMs - readMs);
+
+  await sleep(readMs);
+  await wahaSendSeen(phone);
+
+  // Fase 2: simular "escribiendo..." (WhatsApp expira el estado cada ~10 s, así que lo refrescamos)
+  await wahaStartTyping(phone);
+  let remaining = typingMs;
+  while (remaining > 0) {
+    const chunk = Math.min(remaining, 9000);
+    await sleep(chunk);
+    remaining -= chunk;
+    if (remaining > 1500) {
+      await wahaStartTyping(phone);
+    }
+  }
+  await wahaStopTyping(phone);
+
+  return totalMs;
+}
+
 export type WahaChatItem = {
   id: string;
   name?: string;

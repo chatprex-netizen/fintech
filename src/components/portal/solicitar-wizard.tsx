@@ -8,6 +8,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Loader2,
+  MessageCircle,
   ShieldCheck,
 } from "lucide-react";
 import { DISBURSEMENT_BANKS, EMPLOYMENT, FREQUENCIES, PURPOSES } from "@/lib/constants";
@@ -175,6 +176,7 @@ export function SolicitarWizard({
   const [stepError, setStepError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submittedCode, setSubmittedCode] = useState<string | null>(null);
+  const [whatsappConfirmUrl, setWhatsappConfirmUrl] = useState<string | null>(null);
 
   // Restaurar de sessionStorage al montar
   useEffect(() => {
@@ -447,6 +449,7 @@ export function SolicitarWizard({
       if (state.workPhone.trim()) fd.set("workPhone", state.workPhone.trim());
       if (state.disbursementBank) fd.set("disbursementBank", state.disbursementBank);
       if (state.disbursementAccount.trim()) fd.set("disbursementAccount", state.disbursementAccount.trim());
+      fd.set("frequency", state.frequency);
       fd.set("phone", state.verifiedPhone || state.phone);
       fd.set("verificationToken", state.verificationToken);
       fd.set("termsAccepted", String(state.termsAccepted));
@@ -473,7 +476,7 @@ export function SolicitarWizard({
         method: "POST",
         body: fd,
       });
-      const json = (await res.json()) as { code?: string; error?: string };
+      const json = (await res.json()) as { code?: string; error?: string; whatsappConfirmUrl?: string | null };
       if (!res.ok || !json.code) {
         if (res.status === 409) setAlreadyRegistered(true);
         setStepError(json.error ?? "No se pudo enviar tu solicitud. Inténtalo de nuevo.");
@@ -481,6 +484,7 @@ export function SolicitarWizard({
       }
 
       sessionStorage.removeItem(STORAGE_KEY);
+      setWhatsappConfirmUrl(json.whatsappConfirmUrl ?? null);
       setSubmittedCode(json.code);
     } catch {
       setStepError("Error de red al enviar tu solicitud. Revisa tu conexión e intenta de nuevo.");
@@ -519,6 +523,17 @@ export function SolicitarWizard({
               </ul>
             </div>
             <div className="mt-6 flex flex-col gap-2.5">
+              {whatsappConfirmUrl && (
+                <a
+                  href={whatsappConfirmUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700"
+                >
+                  <MessageCircle className="h-4 w-4" strokeWidth={2} />
+                  Confirmar solicitud por WhatsApp
+                </a>
+              )}
               <Link
                 href="/cuenta/login"
                 className="bg-brand-gradient-pill inline-flex w-full items-center justify-center rounded-xl px-4 py-2.5 text-[14px] font-medium text-white transition-all hover:opacity-95"
