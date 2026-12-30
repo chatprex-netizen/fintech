@@ -67,10 +67,6 @@ export default async function ConversacionesPage({
     lastInboundAt: c.lastInboundAt ? c.lastInboundAt.toISOString() : null,
   }));
 
-  if (!initialSelectedId && initialConversations[0]) {
-    initialSelectedId = initialConversations[0].id;
-  }
-
   return (
     <InboxClient
       initialConversations={initialConversations}

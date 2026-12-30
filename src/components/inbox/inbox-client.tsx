@@ -23,6 +23,7 @@ import {
   Settings2,
   Slash,
   Sparkles,
+  Trash2,
   Wifi,
   WifiOff,
 } from "lucide-react";
@@ -134,6 +135,7 @@ export function InboxClient({
 
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [contextDrawerOpen, setContextDrawerOpen] = useState(false);
@@ -460,6 +462,35 @@ export function InboxClient({
     }
   }
 
+  async function handleDeleteMessage(messageId: string) {
+    if (!detail || deletingMessageId) return;
+    if (!window.confirm("¿Eliminar este mensaje del historial de la conversación?")) return;
+    setDeletingMessageId(messageId);
+    try {
+      const res = await api<{
+        ok: boolean;
+        deletedId: string;
+        lastPreview: string | null;
+        lastMessageAt: string | null;
+      }>(`/api/whatsapp/conversations/${detail.id}/messages/${messageId}`, {
+        method: "DELETE",
+      });
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === detail.id
+            ? { ...c, lastPreview: res.lastPreview, lastMessageAt: res.lastMessageAt }
+            : c,
+        ),
+      );
+      toast("Mensaje eliminado");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "No se pudo eliminar el mensaje", "error");
+    } finally {
+      setDeletingMessageId(null);
+    }
+  }
+
   async function handleAssignAgent(assigneeId: string | null) {
     if (!detail) return;
     try {
@@ -699,6 +730,7 @@ export function InboxClient({
             ) : (
               conversations.map((c) => {
                 const active = c.id === selectedId;
+                const hasUnread = c.unread > 0 && !active;
                 const chMeta = getChannelMeta(c.channel);
                 const displayName = c.name || formatContactIdentifier(c.phone, c.channel, c.externalId);
                 return (
@@ -708,14 +740,38 @@ export function InboxClient({
                     onClick={() => setSelectedId(c.id)}
                     className={cn(
                       "flex w-full items-start gap-3 px-3.5 py-3 text-left transition-colors",
-                      active ? "bg-accent-50/70" : "hover:bg-zinc-50",
+                      active
+                        ? "bg-accent-50/70"
+                        : hasUnread
+                          ? "bg-accent-50/35 hover:bg-accent-50/60"
+                          : "hover:bg-zinc-50",
                     )}
                   >
-                    <Avatar name={displayName} size={38} />
+                    <div className="relative shrink-0">
+                      <Avatar name={displayName} size={38} />
+                      {hasUnread && (
+                        <span
+                          aria-label="Mensaje nuevo sin leer"
+                          className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-accent-600 ring-2 ring-white"
+                        />
+                      )}
+                    </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-[13.5px] font-medium text-zinc-900">{displayName}</span>
-                        <span className="shrink-0 text-[11.5px] text-zinc-400">
+                        <span
+                          className={cn(
+                            "truncate text-[13.5px]",
+                            hasUnread ? "font-bold text-zinc-950" : "font-medium text-zinc-800",
+                          )}
+                        >
+                          {displayName}
+                        </span>
+                        <span
+                          className={cn(
+                            "shrink-0 text-[11.5px]",
+                            hasUnread ? "font-semibold text-accent-700" : "text-zinc-400",
+                          )}
+                        >
                           {relative(c.lastMessageAt)}
                         </span>
                       </div>
@@ -738,11 +794,16 @@ export function InboxClient({
                         )}
                       </div>
                       <div className="mt-0.5 flex items-center justify-between gap-2">
-                        <span className="truncate text-[12.5px] text-zinc-500">
+                        <span
+                          className={cn(
+                            "truncate text-[12.5px]",
+                            hasUnread ? "font-semibold text-zinc-900" : "text-zinc-500",
+                          )}
+                        >
                           {c.lastPreview || "Sin mensajes aún"}
                         </span>
-                        {c.unread > 0 && (
-                          <Badge tone="accent" className="num px-1.5 py-0 text-[11px]">
+                        {hasUnread && (
+                          <Badge tone="accent" className="num px-1.5 py-0 text-[11px] font-bold">
                             {c.unread}
                           </Badge>
                         )}
@@ -863,7 +924,19 @@ export function InboxClient({
                     const m = item.msg;
                     const isOut = m.direction === "out";
                     return (
-                      <div key={m.id} className={cn("flex", isOut ? "justify-end" : "justify-start")}>
+                      <div key={m.id} className={cn("group flex items-end gap-1.5", isOut ? "justify-end" : "justify-start")}>
+                        {isOut && (
+                          <button
+                            type="button"
+                            disabled={deletingMessageId === m.id}
+                            onClick={() => handleDeleteMessage(m.id)}
+                            title="Eliminar mensaje"
+                            aria-label="Eliminar mensaje"
+                            className="mb-1 rounded-md p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 focus:opacity-100 disabled:opacity-40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          </button>
+                        )}
                         <div
                           className={cn(
                             "max-w-[78%] rounded-2xl px-3.5 py-2 text-[13.5px] leading-relaxed sm:max-w-[68%]",
@@ -933,6 +1006,18 @@ export function InboxClient({
                             </div>
                           )}
                         </div>
+                        {!isOut && (
+                          <button
+                            type="button"
+                            disabled={deletingMessageId === m.id}
+                            onClick={() => handleDeleteMessage(m.id)}
+                            title="Eliminar mensaje"
+                            aria-label="Eliminar mensaje"
+                            className="mb-1 rounded-md p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 focus:opacity-100 disabled:opacity-40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          </button>
+                        )}
                       </div>
                     );
                   })
