@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -200,6 +200,27 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
   const activeLoan = data.loans.find((l) => ["vigente", "en_mora"].includes(l.status));
   const pendingLoan = data.loans.find((l) => l.status === "pendiente");
   const lastPaidLoan = data.loans.find((l) => l.status === "pagado");
+
+  // Si un cliente recurrente llega desde /solicitar tras autenticarse (clave o huella), abrir directo el modal sin pedir documentos
+  useEffect(() => {
+    if (typeof window === "undefined" || pendingLoan) return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get("solicitar") !== "1") return;
+    const rawMonto = Number(sp.get("monto"));
+    const rawPlazo = sp.get("plazo");
+    if (Number.isFinite(rawMonto) && rawMonto >= data.limits.minAmount) {
+      setReqAmount(Math.min(data.maxEligibleAmount, Math.max(data.limits.minAmount, rawMonto)));
+    }
+    if (rawPlazo && ["unico_semanal", "unico_quincenal", "unico_mensual"].includes(rawPlazo)) {
+      setReqFreq(rawPlazo);
+      setReqInstallments(1);
+    }
+    if (activeLoan && activeLoan.renewal.missingForRenewal > 0) {
+      setPayAmount(activeLoan.renewal.missingForRenewal.toFixed(2));
+    }
+    setLoanModal(true);
+    window.history.replaceState({}, "", "/cuenta");
+  }, [activeLoan, pendingLoan, data.limits.minAmount, data.maxEligibleAmount]);
 
   const effInst = isSinglePayment(reqFreq)
     ? 1

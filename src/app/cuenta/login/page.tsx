@@ -18,6 +18,16 @@ function ClientLoginContent() {
   const [mode, setMode] = useState<"login" | "activate">("login");
 
   const [dni, setDni] = useState(() => params.get("dni")?.replace(/\D/g, "").slice(0, 8) ?? "");
+  const postLoginTarget = (() => {
+    const solicitar = params.get("solicitar");
+    if (solicitar !== "1") return "/cuenta";
+    const qs = new URLSearchParams({ solicitar: "1" });
+    const monto = params.get("monto");
+    const plazo = params.get("plazo");
+    if (monto) qs.set("monto", monto);
+    if (plazo) qs.set("plazo", plazo);
+    return `/cuenta?${qs.toString()}`;
+  })();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [needsEmailConfirm, setNeedsEmailConfirm] = useState(false);
@@ -94,7 +104,7 @@ function ClientLoginContent() {
         },
       });
 
-      router.push("/cuenta");
+      router.push(postLoginTarget);
       router.refresh();
     } catch (err) {
       const msg =
@@ -122,7 +132,7 @@ function ClientLoginContent() {
     setLoading(true);
     try {
       await api("/api/client-auth/login", { method: "POST", json: { dni, password } });
-      router.push("/cuenta");
+      router.push(postLoginTarget);
       router.refresh();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "No se pudo iniciar sesión";
@@ -170,7 +180,7 @@ function ClientLoginContent() {
           password: newPassword,
         },
       });
-      router.push("/cuenta");
+      router.push(postLoginTarget);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo activar tu acceso");

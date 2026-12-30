@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Fingerprint,
   Loader2,
   MessageCircle,
   ShieldCheck,
@@ -175,6 +176,14 @@ export function SolicitarWizard({
 
   const [stepError, setStepError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [dniCheck, setDniCheck] = useState<{
+    dni: string;
+    registered: boolean;
+    hasPassword: boolean;
+    hasPasskey: boolean;
+    firstName: string | null;
+  } | null>(null);
+  const [checkingDni, setCheckingDni] = useState(false);
   const [submittedCode, setSubmittedCode] = useState<string | null>(null);
   const [whatsappConfirmUrl, setWhatsappConfirmUrl] = useState<string | null>(null);
 
@@ -326,6 +335,59 @@ export function SolicitarWizard({
     })();
   };
 
+  // Verificar automáticamente si el DNI ya está registrado para evitar pedir documentos otra vez
+  useEffect(() => {
+    const clean = state.dni.replace(/\D/g, "");
+    if (clean.length !== 8) {
+      setDniCheck(null);
+      setAlreadyRegistered(false);
+      return;
+    }
+    let cancelled = false;
+    setCheckingDni(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/public/check-dni?dni=${encodeURIComponent(clean)}`);
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          registered?: boolean;
+          hasPassword?: boolean;
+          hasPasskey?: boolean;
+          firstName?: string | null;
+        };
+        if (!cancelled) {
+          const isReg = Boolean(json.registered);
+          setDniCheck({
+            dni: clean,
+            registered: isReg,
+            hasPassword: Boolean(json.hasPassword),
+            hasPasskey: Boolean(json.hasPasskey),
+            firstName: json.firstName ?? null,
+          });
+          setAlreadyRegistered(isReg);
+        }
+      } catch {
+        // silencioso
+      } finally {
+        if (!cancelled) setCheckingDni(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [state.dni]);
+
+  const returningLoginHref = (() => {
+    const qs = new URLSearchParams({
+      solicitar: "1",
+      monto: String(state.amount),
+      plazo: state.frequency,
+    });
+    if (state.dni.length === 8) qs.set("dni", state.dni);
+    return `/cuenta/login?${qs.toString()}`;
+  })();
+
   const validateAndNext = () => {
     setStepError(null);
 
@@ -347,6 +409,13 @@ export function SolicitarWizard({
       }
       if (!isValidDni(state.dni.trim())) {
         setStepError("El DNI debe tener exactamente 8 dígitos.");
+        return;
+      }
+      if (dniCheck?.registered && dniCheck.dni === state.dni.trim()) {
+        setAlreadyRegistered(true);
+        setStepError(
+          "Ya estás registrado(a) en Fintech. No necesitas volver a subir tus documentos ni DNI; ingresa con tu contraseña o huella digital.",
+        );
         return;
       }
       if (!state.birthDate) {
@@ -629,6 +698,19 @@ export function SolicitarWizard({
         {/* Paso 1: Monto, cuotas y propósito */}
         {state.step === 1 && (
           <div className="animate-in space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-200/80 bg-accent-50/70 px-4 py-3 text-[12.5px]">
+              <div className="text-zinc-700">
+                <strong className="text-zinc-900">¿Ya eres cliente de Fintech?</strong>{" "}
+                No vuelvas a subir tus documentos: entra con tu contraseña o huella digital.
+              </div>
+              <Link
+                href={returningLoginHref}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent-600 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-accent-700"
+              >
+                <Fingerprint className="h-3.5 w-3.5" strokeWidth={2} />
+                Ingresar a Mi cuenta
+              </Link>
+            </div>
             <div>
               <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900">
                 ¿Cuánto y para qué lo necesitas?
@@ -812,6 +894,34 @@ export function SolicitarWizard({
                 />
               </Field>
             </div>
+
+            {checkingDni && (
+              <p className="text-[12px] text-zinc-500">Verificando si ya tienes una cuenta registrada…</p>
+            )}
+
+            {dniCheck?.registered && (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 text-[13px] text-emerald-950">
+                <p className="font-semibold">
+                  {dniCheck.firstName ? `¡Hola, ${dniCheck.firstName}! ` : ""}
+                  Ya estás registrado(a) en Fintech
+                </p>
+                <p className="mt-1 text-[12.5px] text-emerald-800">
+                  Como cliente recurrente <strong>no necesitas volver a subir tu DNI, recibo de servicios ni sustento de ingresos</strong>. Ingresa con tu contraseña{dniCheck.hasPasskey ? " o tu huella digital" : " o huella digital"} y continúa con tu solicitud de{" "}
+                  <strong className="num">{money(state.amount)}</strong> al instante.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link
+                    href={returningLoginHref}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <Fingerprint className="h-4 w-4" strokeWidth={2} />
+                    {dniCheck.hasPasskey
+                      ? "Ingresar con huella / contraseña"
+                      : "Ingresar a Mi cuenta"}
+                  </Link>
+                </div>
+              </div>
+            )}
 
             <Field label="Correo electrónico *" hint="Te enviaremos aquí la confirmación de registro y tu préstamo">
               <Input
