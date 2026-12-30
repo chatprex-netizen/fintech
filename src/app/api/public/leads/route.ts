@@ -9,6 +9,7 @@ import { EMPLOYMENT, PURPOSES, TERMS_VERSION } from "@/lib/constants";
 import { ageFrom, dniSchema, phoneSchema } from "@/lib/validation";
 import { saveFile } from "@/lib/storage";
 import { scoreLead } from "@/lib/scoring";
+import { checkInternalRiskBureau, detectCrossIdentityDuplicates } from "@/lib/antifraud";
 import { getSettings, logActivity, nextCode } from "@/lib/records";
 import { getOrCreateConversation } from "@/lib/messaging";
 import { fireAutomation } from "@/lib/automations";
@@ -202,7 +203,28 @@ export async function POST(req: Request) {
   const ocrMatch =
     data.ocrMatch === "true" ? true : data.ocrMatch === "false" ? false : null;
 
-  const { score } = scoreLead({
+  // Antifraude: Central de Riesgos Interna + duplicidad cruzada (celular/cuenta/correo en otro DNI)
+  const [riskCheck, crossCheck] = await Promise.all([
+    checkInternalRiskBureau(data.dni, data.phone),
+    detectCrossIdentityDuplicates({
+      dni: data.dni,
+      phone: data.phone,
+      email: data.email,
+      disbursementAccount: data.disbursementAccount,
+    }),
+  ]);
+
+  if (riskCheck.blocked) {
+    return fail(
+      "No podemos procesar tu solicitud en este momento por políticas de seguridad. Comunícate con soporte para más información.",
+      403,
+    );
+  }
+  if (crossCheck.hardBlockReason) {
+    return fail(crossCheck.hardBlockReason, 403);
+  }
+
+  const baseScore = scoreLead({
     amount: data.amount,
     installments: data.installments,
     monthlyIncome: data.monthlyIncome,
@@ -213,7 +235,8 @@ export async function POST(req: Request) {
     hasDniBack: true,
     hasSelfie: true,
     ocrMatch,
-  });
+  }).score;
+  const score = Math.max(0, baseScore - riskCheck.scorePenalty - crossCheck.scorePenalty);
 
   // Registro único: si ya tiene cuenta con contraseña en Client o Lead, debe iniciar sesión
   const [registeredClient, registeredLead] = await Promise.all([
@@ -452,6 +475,31 @@ export async function POST(req: Request) {
   const wahaCfg = await getWahaConfig();
   const requestedFrequency = str(fd, "frequency") || undefined;
   const addressReference = str(fd, "addressReference") || undefined;
+  const refName = str(fd, "referenceName") || "";
+  const refRelation = str(fd, "referenceRelation") || "";
+  const refPhone = str(fd, "referencePhone") || "";
+  const referenceContact = refName && refPhone ? `${refName}${refRelation ? ` (${refRelation})` : ""} · ${refPhone}` : undefined;
+
+  if (riskCheck.alerts.length > 0 || crossCheck.flags.length > 0) {
+    const alertSummary = [
+      ...riskCheck.alerts.map((a) => `[Central de Riesgos · ${a.severity}] ${a.reason}`),
+      ...crossCheck.flags.map((f) => `[Antifraude] ${f}`),
+    ].join(" | ");
+    await logActivity({
+      type: "sistema",
+      description: `⚠️ Alertas antifraude detectadas: ${alertSummary}`,
+      leadId: lead.id,
+    });
+  }
+
+  if (referenceContact) {
+    await logActivity({
+      type: "sistema",
+      description: `Referencia personal registrada: ${referenceContact}`,
+      leadId: lead.id,
+    });
+  }
+
   if (addressReference) {
     const mergedAddress = [lead.address, `Ref: ${addressReference}`].filter(Boolean).join(" · ");
     await db.lead.update({ where: { id: lead.id }, data: { address: mergedAddress } }).catch(() => null);
@@ -472,12 +520,13 @@ export async function POST(req: Request) {
     addressReference,
     district: data.district,
     disbursementBank: data.disbursementBank,
+    referenceContact,
   });
   const businessWhatsapp = resolveBusinessWhatsappPhone(settings, wahaCfg.adminNotifyPhone);
   const whatsappConfirmUrl = buildWhatsappConfirmUrl(businessWhatsapp, whatsappSummaryText);
 
   await notifyTeamViaWaha(
-    `🆕 *Nueva solicitud de préstamo (${lead.code})*\n• Titular: ${lead.firstName} ${lead.lastName}\n• DNI: ${lead.dni}\n• Celular: ${data.phone}\n• Correo: ${data.email}\n• Monto: S/ ${lead.amount.toFixed(2)}\n• Plazo: ${requestedFrequency ? requestedFrequency.replace("_", " ") : `${lead.installments} cuota(s)`}\n• Domicilio: ${data.address || "—"}${addressReference ? `\n• Referencia: ${addressReference}` : ""}\n• Distrito: ${data.district || "—"}\n• Ingreso: ${data.monthlyIncome ? `S/ ${data.monthlyIncome.toFixed(2)}` : "—"}`,
+    `🆕 *Nueva solicitud de préstamo (${lead.code})*${riskCheck.alerts.length || crossCheck.flags.length ? " ⚠️ *ALERTA ANTIFRAUDE*" : ""}\n• Titular: ${lead.firstName} ${lead.lastName}\n• DNI: ${lead.dni}\n• Celular: ${data.phone}\n• Correo: ${data.email}\n• Monto: S/ ${lead.amount.toFixed(2)}\n• Plazo: ${requestedFrequency ? requestedFrequency.replace("_", " ") : `${lead.installments} cuota(s)`}\n• Domicilio: ${data.address || "—"}${addressReference ? `\n• Referencia: ${addressReference}` : ""}\n• Distrito: ${data.district || "—"}\n• Ingreso: ${data.monthlyIncome ? `S/ ${data.monthlyIncome.toFixed(2)}` : "—"}${referenceContact ? `\n• Ref. personal: ${referenceContact}` : ""}`,
   );
 
   // Enviar confirmación prioritaria por correo + notificación adicional por WhatsApp

@@ -2,9 +2,16 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { apiClientSession } from "@/lib/client-auth";
 import { fail, ok, parseBody } from "@/lib/http";
-import { effectiveMonthlyRate, getCommercialLimits, isSinglePayment, maxAmountForPaidLoans } from "@/lib/loan";
+import {
+  effectiveMonthlyRate,
+  eligiblePaidLoansForScaling,
+  getCommercialLimits,
+  isSinglePayment,
+  maxAmountForPaidLoans,
+} from "@/lib/loan";
 import { createLoan, registerPayment, renewalRequirements } from "@/lib/lending";
 import { getSettings, logActivity } from "@/lib/records";
+import { checkDuplicatePaymentReference, checkInternalRiskBureau } from "@/lib/antifraud";
 import { getOrCreateConversation } from "@/lib/messaging";
 import { getWahaConfig, notifyTeamViaWaha } from "@/lib/waha";
 import {
@@ -82,16 +89,22 @@ export async function POST(req: Request) {
     return ok({ ok: true, mode: "lead_updated", code: lead.code });
   }
 
+  // Antifraude: bloquear clientes reportados como "bloqueado" en Central de Riesgos Interna
+  const riskCheck = await checkInternalRiskBureau(client.dni, client.phone);
+  if (riskCheck.blocked || client.status === "bloqueado") {
+    return fail("Tu cuenta presenta una restricción de seguridad. Comunícate con un asesor.", 403);
+  }
+
   // Verificar si ya tiene un préstamo pendiente de aprobación/desembolso
   const pendingLoan = client.loans.find((l) => l.status === "pendiente");
   if (pendingLoan) {
     return fail(`Ya tienes una solicitud en revisión (${pendingLoan.code}).`, 409);
   }
 
-  const paidLoansCount = client.loans.filter((l) => l.status === "pagado").length;
-  const maxEligible = maxAmountForPaidLoans(paidLoansCount, client.creditLimit);
+  const punctualPaidLoans = eligiblePaidLoansForScaling(client.loans);
+  const maxEligible = maxAmountForPaidLoans(punctualPaidLoans, client.creditLimit);
   if (d.amount > maxEligible) {
-    return fail(`Según tu historial (${paidLoansCount} préstamo(s) pagado(s)), tu monto máximo actual es S/ ${maxEligible}.`, 422);
+    return fail(`Según tu historial puntual (${punctualPaidLoans} préstamo(s) pagado(s) sin atraso grave), tu monto máximo actual es S/ ${maxEligible}.`, 422);
   }
 
   const activeLoan = client.loans.find((l) => ["vigente", "en_mora"].includes(l.status));
@@ -110,6 +123,13 @@ export async function POST(req: Request) {
       }
       if (!d.paymentMethod || !d.paymentReference) {
         return fail("Indica el medio de pago y el código de operación del abono.", 422);
+      }
+      const dupRef = await checkDuplicatePaymentReference(d.paymentReference, d.paymentAmount);
+      if (dupRef.duplicate) {
+        return fail(
+          `El código de operación ${d.paymentReference} ya fue utilizado anteriormente. Verifica tu comprobante.`,
+          409,
+        );
       }
       await registerPayment({
         loanId: activeLoan.id,

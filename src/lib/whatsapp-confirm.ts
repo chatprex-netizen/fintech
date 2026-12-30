@@ -17,6 +17,7 @@ export type LoanConfirmMessageInput = {
   addressReference?: string | null;
   district?: string | null;
   disbursementBank?: string | null;
+  referenceContact?: string | null;
   isRenewal?: boolean;
   isExtension?: boolean;
 };
@@ -71,6 +72,7 @@ export function buildClientLoanConfirmMessage(input: LoanConfirmMessageInput): s
     ...(input.addressReference ? [`• Referencia ubicación: ${input.addressReference}`] : []),
     ...(input.district ? [`• Distrito: ${input.district}`] : []),
     ...(input.disbursementBank ? [`• Banco desembolso: ${input.disbursementBank}`] : []),
+    ...(input.referenceContact ? [`• Referencia personal: ${input.referenceContact}`] : []),
     "",
     "Quedo atento(a) a la evaluación por este chat.",
   ];

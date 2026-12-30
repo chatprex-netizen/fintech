@@ -5,6 +5,7 @@ import { getClientSession } from "@/lib/client-auth";
 import { FREQUENCIES, INSTALLMENT_STATUS, LOAN_STATUS, PAYMENT_METHODS } from "@/lib/constants";
 import { date, dateTime, fullName, money, percent, phone } from "@/lib/format";
 import { annualRate } from "@/lib/loan";
+import { buildElectronicSignatureSeal } from "@/lib/legal-signature";
 import { getSettings } from "@/lib/records";
 import { PrintButton } from "@/components/loans/print-button";
 
@@ -27,7 +28,11 @@ export default async function LoanSummaryPage({
   const loan = await db.loan.findUnique({
     where: { id },
     include: {
-      client: true,
+      client: {
+        include: {
+          lead: { select: { termsVersion: true, termsAcceptedAt: true, ipAddress: true } },
+        },
+      },
       schedule: { orderBy: { number: "asc" } },
       payments: {
         where: { status: "verificado" },
@@ -46,6 +51,16 @@ export default async function LoanSummaryPage({
   const companyRuc = settings.company_ruc || "";
   const totalInterest = loan.schedule.reduce((s, r) => s + r.interest, 0);
   const igvTotal = Math.round((totalInterest + loan.fee) * loan.igvRate * 100) / 100;
+  const seal = buildElectronicSignatureSeal({
+    loanCode: loan.code,
+    clientDni: loan.client.dni,
+    principal: loan.principal,
+    totalAmount: loan.totalAmount,
+    startDateIso: loan.startDate.toISOString(),
+    termsVersion: loan.client.lead?.termsVersion,
+    termsAcceptedAtIso: loan.client.lead?.termsAcceptedAt?.toISOString() ?? null,
+    ipAddress: loan.client.lead?.ipAddress,
+  });
 
   return (
     <div className="min-h-screen bg-zinc-50 py-8 print:bg-white print:py-0">
@@ -237,7 +252,34 @@ export default async function LoanSummaryPage({
             </ol>
           </div>
 
-          <p className="mt-6 text-[11.5px] text-zinc-400">
+          {/* Constancia criptográfica de aceptación electrónica */}
+          <div className="mt-5 rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 text-[11.5px] text-zinc-600">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-zinc-900">Constancia de aceptación electrónica</span>
+              <span className="num rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-800 ring-1 ring-zinc-200">
+                {seal.sealCode}
+              </span>
+            </div>
+            <div className="mt-1.5 grid gap-1 sm:grid-cols-3">
+              <span>
+                Fecha aceptación:{" "}
+                <strong className="text-zinc-800">
+                  {dateTime(loan.client.lead?.termsAcceptedAt ?? loan.startDate)}
+                </strong>
+              </span>
+              <span>
+                Versión términos:{" "}
+                <strong className="text-zinc-800">{loan.client.lead?.termsVersion ?? "vigente"}</strong>
+              </span>
+              <span>
+                IP registro:{" "}
+                <strong className="num text-zinc-800">{loan.client.lead?.ipAddress ?? "Portal verificado"}</strong>
+              </span>
+            </div>
+            <p className="mt-1 break-all font-mono text-[10px] text-zinc-400">SHA-256: {seal.sha256}</p>
+          </div>
+
+          <p className="mt-4 text-[11.5px] text-zinc-400">
             Documento emitido electrónicamente por {companyName}{companyRuc ? ` (RUC ${companyRuc})` : ""}.
           </p>
         </div>

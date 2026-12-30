@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { requireClientSession } from "@/lib/client-auth";
 import { refreshLoanStatus, renewalRequirements } from "@/lib/lending";
 import { getSettings } from "@/lib/records";
-import { getCommercialLimits, maxAmountForPaidLoans } from "@/lib/loan";
+import { eligiblePaidLoansForScaling, getCommercialLimits, maxAmountForPaidLoans } from "@/lib/loan";
 import { getPaymentPlatformsConfig } from "@/lib/payment-config";
 import { getCulqiConfig } from "@/lib/culqi";
 import { ClientPortal, type ClientPortalData } from "@/components/portal/client-portal";
@@ -96,7 +96,7 @@ export default async function CuentaPage() {
     limits: getCommercialLimits(settings),
     paidLoansCount: loans.filter((l) => l.status === "pagado").length,
     maxEligibleAmount: maxAmountForPaidLoans(
-      loans.filter((l) => l.status === "pagado").length,
+      eligiblePaidLoansForScaling(loans),
       client?.creditLimit ?? null,
     ),
     isClient: Boolean(client),

@@ -30,7 +30,13 @@ type PaymentAccounts = {
   cci: string;
 };
 
-export function PaymentReportForm({ initialQuery = "" }: { initialQuery?: string }) {
+export function PaymentReportForm({
+  initialQuery = "",
+  initialAmount = "",
+}: {
+  initialQuery?: string;
+  initialAmount?: string;
+}) {
   const [query, setQuery] = useState(initialQuery);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -87,7 +93,14 @@ export function PaymentReportForm({ initialQuery = "" }: { initialQuery?: string
       }
       const first = json.loans[0]!;
       setSelectedLoanId(first.id);
-      setAmount(first.suggestedAmount > 0 ? first.suggestedAmount.toFixed(2) : first.balance.toFixed(2));
+      const parsedInitial = Number(initialAmount);
+      setAmount(
+        Number.isFinite(parsedInitial) && parsedInitial > 0
+          ? parsedInitial.toFixed(2)
+          : first.suggestedAmount > 0
+            ? first.suggestedAmount.toFixed(2)
+            : first.balance.toFixed(2),
+      );
     } catch {
       setSearchError("Error de red al buscar tu préstamo.");
     } finally {

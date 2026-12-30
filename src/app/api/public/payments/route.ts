@@ -6,6 +6,7 @@ import { outstanding } from "@/lib/lending";
 import { getSettings, logActivity } from "@/lib/records";
 import { getPaymentPlatformsConfig } from "@/lib/payment-config";
 import { analyzeVoucherImage, type VoucherAnalysis } from "@/lib/ai";
+import { checkDuplicatePaymentReference } from "@/lib/antifraud";
 import { notifyTeamViaWaha } from "@/lib/waha";
 import { saveFile } from "@/lib/storage";
 import { checkRateLimit, getClientIp } from "../_lib/rate-limit";
@@ -118,6 +119,15 @@ export async function POST(req: Request) {
   if (!loan) return fail("Préstamo no encontrado", 404);
   if (!["vigente", "en_mora"].includes(loan.status)) {
     return fail("Este préstamo no admite nuevos pagos.", 400);
+  }
+
+  // Antifraude: evitar reutilización del mismo N.º de operación Yape/Plin/banco
+  const dupRef = await checkDuplicatePaymentReference(parsed.data.reference, parsed.data.amount);
+  if (dupRef.duplicate) {
+    return fail(
+      `Este número de operación (${parsed.data.reference}) ya fue registrado anteriormente${dupRef.existingLoanCode ? ` en el préstamo ${dupRef.existingLoanCode}` : ""}. Verifica tu comprobante.`,
+      409,
+    );
   }
 
   let saved: { path: string; mimeType: string; size: number };

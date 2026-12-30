@@ -60,6 +60,9 @@ type WizardState = {
   workplace: string;
   workAddress: string;
   workPhone: string;
+  referenceName: string;
+  referenceRelation: string;
+  referencePhone: string;
   disbursementBank: string;
   disbursementAccount: string;
   phone: string;
@@ -131,6 +134,9 @@ export function SolicitarWizard({
     workplace: "",
     workAddress: "",
     workPhone: "",
+    referenceName: "",
+    referenceRelation: "Familiar",
+    referencePhone: "",
     disbursementBank: "BCP",
     disbursementAccount: "",
     phone: "",
@@ -518,6 +524,9 @@ export function SolicitarWizard({
       if (state.workplace.trim()) fd.set("workplace", state.workplace.trim());
       if (state.workAddress.trim()) fd.set("workAddress", state.workAddress.trim());
       if (state.workPhone.trim()) fd.set("workPhone", state.workPhone.trim());
+      if (state.referenceName.trim()) fd.set("referenceName", state.referenceName.trim());
+      if (state.referenceRelation.trim()) fd.set("referenceRelation", state.referenceRelation.trim());
+      if (state.referencePhone.trim()) fd.set("referencePhone", state.referencePhone.trim());
       if (state.disbursementBank) fd.set("disbursementBank", state.disbursementBank);
       if (state.disbursementAccount.trim()) fd.set("disbursementAccount", state.disbursementAccount.trim());
       fd.set("phone", state.verifiedPhone || state.phone);
@@ -1064,6 +1073,48 @@ export function SolicitarWizard({
                 />
               </div>
             )}
+
+            <div className="space-y-3 rounded-xl bg-zinc-50 p-4">
+              <div>
+                <h3 className="text-[13.5px] font-semibold text-zinc-900">
+                  Referencia personal o familiar
+                </h3>
+                <p className="text-[12px] text-zinc-500">
+                  Contacto de respaldo para validar tu solicitud más rápido.
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field label="Nombre completo">
+                  <Input
+                    placeholder="Ej. Carlos Quispe"
+                    value={state.referenceName}
+                    onChange={(e) => update({ referenceName: e.target.value })}
+                    className="bg-white"
+                  />
+                </Field>
+                <Field label="Parentesco / vínculo">
+                  <Select
+                    value={state.referenceRelation}
+                    onChange={(e) => update({ referenceRelation: e.target.value })}
+                    className="bg-white"
+                  >
+                    <option value="Familiar">Familiar</option>
+                    <option value="Cónyuge">Cónyuge / Pareja</option>
+                    <option value="Amigo">Amigo(a)</option>
+                    <option value="Compañero laboral">Compañero laboral</option>
+                  </Select>
+                </Field>
+                <Field label="Celular de referencia">
+                  <Input
+                    inputMode="tel"
+                    placeholder="987654321"
+                    value={state.referencePhone}
+                    onChange={(e) => update({ referencePhone: e.target.value.replace(/\D/g, "").slice(0, 11) })}
+                    className="bg-white"
+                  />
+                </Field>
+              </div>
+            </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Banco o billetera para recibir tu préstamo">

@@ -59,6 +59,34 @@ export function maxAmountForPaidLoans(paidLoansCount: number, customCreditLimit?
   return tier;
 }
 
+/**
+ * Cuenta únicamente los préstamos pagados con puntualidad real (sin cuotas pagadas con más de `maxAllowedLateDays` días de atraso).
+ * Evita que clientes con mora grave escalen automáticamente de S/ 400 → S/ 600 → S/ 800 → S/ 1,000.
+ */
+export function eligiblePaidLoansForScaling(
+  loans: {
+    status: string;
+    schedule: { dueDate: Date | string; paidAt?: Date | string | null }[];
+  }[],
+  maxAllowedLateDays = 5,
+): number {
+  let punctualCount = 0;
+  for (const loan of loans) {
+    if (loan.status !== "pagado") continue;
+    let hadSevereDelay = false;
+    for (const inst of loan.schedule) {
+      if (!inst.paidAt) continue;
+      const lateDays = daysBetween(startOfDay(new Date(inst.dueDate)), startOfDay(new Date(inst.paidAt)));
+      if (lateDays > maxAllowedLateDays) {
+        hadSevereDelay = true;
+        break;
+      }
+    }
+    if (!hadSevereDelay) punctualCount += 1;
+  }
+  return punctualCount;
+}
+
 /** Tasa de interés escalonada (10 % mínimo a 20 % máximo: a menor monto y mayor plazo, mayor tasa). */
 export const RATE_TIERS = [
   { min: 100, max: 300, r7: 0.16, r15: 0.18, r30: 0.20, monthlyRate: 0.20, label: "S/ 100 – S/ 300" },

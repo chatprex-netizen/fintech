@@ -8,6 +8,7 @@ import { chargeYapeViaCulqi } from "@/lib/culqi";
 import { getWahaConfig, notifyTeamViaWaha } from "@/lib/waha";
 import { getOrCreateConversation } from "@/lib/messaging";
 import { getSettings, logActivity } from "@/lib/records";
+import { checkDuplicatePaymentReference, checkInternalRiskBureau } from "@/lib/antifraud";
 import { saveFile } from "@/lib/storage";
 import { analyzeVoucherImage } from "@/lib/ai";
 import {
@@ -74,6 +75,11 @@ export async function POST(req: Request) {
   });
   if (!client) return fail("Cliente no encontrado", 404);
 
+  const riskCheck = await checkInternalRiskBureau(client.dni, client.phone);
+  if (riskCheck.blocked || client.status === "bloqueado") {
+    return fail("Tu cuenta presenta una restricción de seguridad. Comunícate con un asesor.", 403);
+  }
+
   const pendingLoan = client.loans.find((l) => l.status === "pendiente");
   if (pendingLoan) {
     return fail(`Ya tienes una solicitud pendiente (${pendingLoan.code}).`, 409);
@@ -129,6 +135,13 @@ export async function POST(req: Request) {
       }
       if (!d.paymentMethod || !d.paymentReference) {
         return fail("Selecciona la plataforma de pago e ingresa el código de operación.", 422);
+      }
+      const dupRef = await checkDuplicatePaymentReference(d.paymentReference, d.paymentAmount);
+      if (dupRef.duplicate) {
+        return fail(
+          `El código de operación ${d.paymentReference} ya fue registrado anteriormente. Verifica tu comprobante.`,
+          409,
+        );
       }
 
       if (voucherFile) {

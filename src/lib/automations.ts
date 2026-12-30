@@ -167,7 +167,8 @@ export async function runScheduledAutomations() {
             fecha: date(inst.dueDate),
             codigo: inst.loan.code,
             dias: String(days),
-            enlace: appUrl(),
+            enlace: `${appUrl()}/pagar?codigo=${encodeURIComponent(inst.loan.code)}&monto=${owed.toFixed(2)}`,
+            enlace_pago: `${appUrl()}/pagar?codigo=${encodeURIComponent(inst.loan.code)}&monto=${owed.toFixed(2)}`,
           },
         });
         s[r]++;
@@ -206,7 +207,8 @@ export async function runScheduledAutomations() {
             fecha: prom.promiseDate ? date(prom.promiseDate) : date(today),
             codigo: prom.loan.code,
             dias: String(days),
-            enlace: appUrl(),
+            enlace: `${appUrl()}/pagar?codigo=${encodeURIComponent(prom.loan.code)}&monto=${amount.toFixed(2)}`,
+            enlace_pago: `${appUrl()}/pagar?codigo=${encodeURIComponent(prom.loan.code)}&monto=${amount.toFixed(2)}`,
           },
         });
         s[r]++;

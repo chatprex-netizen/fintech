@@ -10,9 +10,10 @@ export const metadata: Metadata = {
 export default async function PagarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; codigo?: string; monto?: string }>;
 }) {
   const sp = await searchParams;
+  const initialQuery = sp.codigo ?? sp.q ?? "";
   return (
     <div className="bg-brand-soft min-h-screen text-zinc-900">
       <PortalHeader />
@@ -26,7 +27,7 @@ export default async function PagarPage({
           </p>
         </div>
         <div className="rounded-2xl border border-zinc-200/70 bg-white p-5 shadow-sm sm:p-6">
-          <PaymentReportForm initialQuery={sp.q ?? ""} />
+          <PaymentReportForm initialQuery={initialQuery} initialAmount={sp.monto ?? ""} />
         </div>
       </main>
       <PortalFooter />
