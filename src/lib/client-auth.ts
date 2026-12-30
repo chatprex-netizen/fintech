@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 export const CLIENT_COOKIE = "fintech_client_session";
-const MAX_AGE = 60 * 60 * 24 * 7; // 7 días
+const MAX_AGE = 60 * 60 * 24 * 365; // 1 año (sesión persistente hasta que el cliente cierre sesión)
 
 export type ClientSession = {
   dni: string;

@@ -393,6 +393,7 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
   async function submitLoanOrRenewal(e: React.FormEvent) {
     e.preventDefault();
     setSubmittingLoan(true);
+    const waWin = typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
     try {
       const res = await api<{ code: string; mode: string; whatsappConfirmUrl?: string | null }>("/api/cuenta/loans", {
         method: "POST",
@@ -419,10 +420,18 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
       );
       if (res.whatsappConfirmUrl) {
         setRecentWhatsappConfirmUrl(res.whatsappConfirmUrl);
+        if (waWin && !waWin.closed) {
+          waWin.location.href = res.whatsappConfirmUrl;
+        } else {
+          window.open(res.whatsappConfirmUrl, "_blank", "noopener,noreferrer");
+        }
+      } else {
+        waWin?.close();
       }
       setLoanModal(false);
       router.refresh();
     } catch (err) {
+      waWin?.close();
       toast(err instanceof Error ? err.message : "No se pudo procesar la solicitud", "error");
     } finally {
       setSubmittingLoan(false);

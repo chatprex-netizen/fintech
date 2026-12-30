@@ -149,8 +149,6 @@ export function SolicitarWizard({
   const [dniBackPreview, setDniBackPreview] = useState<string | null>(null);
   const [selfieFile, setSelfieFile] = useState<File | null>(null);
   const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
-  const [utilityBillFile, setUtilityBillFile] = useState<File | null>(null);
-  const [incomeDocFile, setIncomeDocFile] = useState<File | null>(null);
   const [businessFacadeFile, setBusinessFacadeFile] = useState<File | null>(null);
   const [businessFacadePreview, setBusinessFacadePreview] = useState<string | null>(null);
   const [businessInteriorFile, setBusinessInteriorFile] = useState<File | null>(null);
@@ -497,6 +495,7 @@ export function SolicitarWizard({
 
     setSubmitting(true);
     setStepError(null);
+    const waWin = typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
 
     try {
       const fd = new FormData();
@@ -518,7 +517,6 @@ export function SolicitarWizard({
       if (state.workPhone.trim()) fd.set("workPhone", state.workPhone.trim());
       if (state.disbursementBank) fd.set("disbursementBank", state.disbursementBank);
       if (state.disbursementAccount.trim()) fd.set("disbursementAccount", state.disbursementAccount.trim());
-      fd.set("frequency", state.frequency);
       fd.set("phone", state.verifiedPhone || state.phone);
       fd.set("verificationToken", state.verificationToken);
       fd.set("termsAccepted", String(state.termsAccepted));
@@ -535,8 +533,6 @@ export function SolicitarWizard({
       fd.set("dniFront", dniFrontFile);
       fd.set("dniBack", dniBackFile);
       fd.set("selfie", selfieFile);
-      if (utilityBillFile) fd.set("utilityBill", utilityBillFile);
-      if (incomeDocFile) fd.set("incomeDoc", incomeDocFile);
       if (businessFacadeFile) fd.set("businessFacade", businessFacadeFile);
       if (businessInteriorFile) fd.set("businessInterior", businessInteriorFile);
       if (businessApplicantFile) fd.set("businessApplicant", businessApplicantFile);
@@ -547,6 +543,7 @@ export function SolicitarWizard({
       });
       const json = (await res.json()) as { code?: string; error?: string; whatsappConfirmUrl?: string | null };
       if (!res.ok || !json.code) {
+        waWin?.close();
         if (res.status === 409) setAlreadyRegistered(true);
         setStepError(json.error ?? "No se pudo enviar tu solicitud. Inténtalo de nuevo.");
         return;
@@ -555,7 +552,18 @@ export function SolicitarWizard({
       sessionStorage.removeItem(STORAGE_KEY);
       setWhatsappConfirmUrl(json.whatsappConfirmUrl ?? null);
       setSubmittedCode(json.code);
+
+      if (json.whatsappConfirmUrl) {
+        if (waWin && !waWin.closed) {
+          waWin.location.href = json.whatsappConfirmUrl;
+        } else {
+          window.open(json.whatsappConfirmUrl, "_blank", "noopener,noreferrer");
+        }
+      } else {
+        waWin?.close();
+      }
     } catch {
+      waWin?.close();
       setStepError("Error de red al enviar tu solicitud. Revisa tu conexión e intenta de nuevo.");
     } finally {
       setSubmitting(false);
@@ -586,9 +594,9 @@ export function SolicitarWizard({
             <div className="mt-5 rounded-xl bg-white p-4 text-left text-[13.5px] text-zinc-600">
               <p className="font-medium text-zinc-900">¿Qué sigue ahora?</p>
               <ul className="mt-2 space-y-1.5">
-                <li>1. <strong>Confirma tu correo</strong> ({state.email}) haciendo clic en el enlace que te enviamos para habilitar tu ingreso a <strong>Mi cuenta</strong>.</li>
-                <li>2. También te avisamos por WhatsApp cuando tu solicitud sea aprobada: <em>“¡Buenas noticias! Tu préstamo fue aprobado.”</em></li>
-                <li>3. ¡Listo! Tu dinero irá directo a tu cuenta bancaria.</li>
+                <li>1. <strong>Tu sesión ya quedó iniciada</strong> en este dispositivo: puedes entrar directo a <strong>Mi cuenta</strong> sin volver a iniciar sesión.</li>
+                <li>2. Envía el mensaje prellenado en WhatsApp para abrir la conversación con tu asesor y acelerar tu evaluación.</li>
+                <li>3. ¡Listo! Apenas se apruebe, tu dinero irá directo a tu cuenta bancaria.</li>
               </ul>
             </div>
             <div className="mt-6 flex flex-col gap-2.5">
@@ -604,10 +612,10 @@ export function SolicitarWizard({
                 </a>
               )}
               <Link
-                href="/cuenta/login"
+                href="/cuenta"
                 className="bg-brand-gradient-pill inline-flex w-full items-center justify-center rounded-xl px-4 py-2.5 text-[14px] font-medium text-white transition-all hover:opacity-95"
               >
-                Ir a iniciar sesión
+                Ir a Mi cuenta
               </Link>
               <Link
                 href="/"
@@ -1044,28 +1052,6 @@ export function SolicitarWizard({
             )}
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Recibo de servicios (luz, agua, etc.)" hint="Opcional · JPG, PNG, WEBP o PDF">
-                <input
-                  type="file"
-                  accept="image/*,application/pdf"
-                  onChange={(e) => setUtilityBillFile(e.target.files?.[0] ?? null)}
-                  className="block w-full rounded-lg bg-zinc-50 px-3 py-2 text-[12.5px] text-zinc-700 file:mr-2.5 file:rounded-md file:border-0 file:bg-zinc-900 file:px-2.5 file:py-1 file:text-[12px] file:font-medium file:text-white"
-                />
-              </Field>
-              <Field
-                label={state.employment === "negocio_propio" ? "Documento de negocio (RUC, licencia)" : "Boleta de pago / recibo por honorarios"}
-                hint="Opcional · JPG, PNG, WEBP o PDF"
-              >
-                <input
-                  type="file"
-                  accept="image/*,application/pdf"
-                  onChange={(e) => setIncomeDocFile(e.target.files?.[0] ?? null)}
-                  className="block w-full rounded-lg bg-zinc-50 px-3 py-2 text-[12.5px] text-zinc-700 file:mr-2.5 file:rounded-md file:border-0 file:bg-zinc-900 file:px-2.5 file:py-1 file:text-[12px] file:font-medium file:text-white"
-                />
-              </Field>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Banco o billetera para recibir tu préstamo">
                 <Select
                   value={state.disbursementBank}
@@ -1380,7 +1366,7 @@ export function SolicitarWizard({
               size="lg"
               className="w-full justify-center"
             >
-              Enviar solicitud
+              Confirmar solicitud
               <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
             </Button>
           )}

@@ -491,15 +491,15 @@ export async function POST(req: Request) {
       amount: lead.amount,
       leadId: lead.id,
     });
-    if (passwordHash) {
-      await setClientCookie({
-        dni: lead.dni,
-        leadId: lead.id,
-        clientId: registeredClient?.id ?? null,
-        name: `${lead.firstName} ${lead.lastName}`,
-      });
-    }
   }
+
+  // Dejar la sesión del cliente iniciada automáticamente en el navegador/celular hasta que cierre sesión
+  await setClientCookie({
+    dni: lead.dni,
+    leadId: lead.id,
+    clientId: registeredClient?.id ?? null,
+    name: `${lead.firstName} ${lead.lastName}`,
+  });
 
   return ok({
     code: lead.code,
