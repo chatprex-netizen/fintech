@@ -359,6 +359,7 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
     e.preventDefault();
     if (!activeLoan) return;
     setSubmittingExtend(true);
+    const waWin = typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
     try {
       const fd = new FormData();
       fd.set("loanId", activeLoan.id);
@@ -372,9 +373,20 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || "No se pudo solicitar la extensión");
       toast("Extensión registrada bajo las mismas condiciones");
+      if (json.whatsappConfirmUrl) {
+        setRecentWhatsappConfirmUrl(json.whatsappConfirmUrl);
+        if (waWin && !waWin.closed) {
+          waWin.location.href = json.whatsappConfirmUrl;
+        } else {
+          window.open(json.whatsappConfirmUrl, "_blank", "noopener,noreferrer");
+        }
+      } else {
+        waWin?.close();
+      }
       setExtendModal(false);
       router.refresh();
     } catch (err) {
+      waWin?.close();
       toast(err instanceof Error ? err.message : "Error al extender el préstamo", "error");
     } finally {
       setSubmittingExtend(false);
@@ -1169,7 +1181,8 @@ export function ClientPortal({ data }: { data: ClientPortalData }) {
                 yapeQrUrl={data.yapeQrUrl}
                 plinQrUrl={data.plinQrUrl}
                 platforms={data.paymentPlatforms}
-                onExtended={() => {
+                onExtended={(waUrl) => {
+                  if (waUrl) setRecentWhatsappConfirmUrl(waUrl);
                   setTab("prestamo");
                   router.refresh();
                 }}

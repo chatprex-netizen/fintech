@@ -7,7 +7,11 @@ import { createLoan, registerPayment, renewalRequirements } from "@/lib/lending"
 import { getSettings, logActivity } from "@/lib/records";
 import { getOrCreateConversation } from "@/lib/messaging";
 import { getWahaConfig, notifyTeamViaWaha } from "@/lib/waha";
-import { buildClientLoanConfirmMessage, buildWhatsappConfirmUrl } from "@/lib/whatsapp-confirm";
+import {
+  buildClientLoanConfirmMessage,
+  buildWhatsappConfirmUrl,
+  resolveBusinessWhatsappPhone,
+} from "@/lib/whatsapp-confirm";
 import { PAYMENT_METHODS, PURPOSES } from "@/lib/constants";
 
 const requestSchema = z.object({
@@ -161,7 +165,7 @@ export async function POST(req: Request) {
       isRenewal: true,
     });
     const whatsappConfirmUrl = buildWhatsappConfirmUrl(
-      wahaCfg.adminNotifyPhone || settings.company_phone,
+      resolveBusinessWhatsappPhone(settings, wahaCfg.adminNotifyPhone),
       whatsappSummaryText,
     );
 
@@ -218,7 +222,7 @@ export async function POST(req: Request) {
     isRenewal: Boolean(lastPaid),
   });
   const whatsappConfirmUrl = buildWhatsappConfirmUrl(
-    wahaCfg.adminNotifyPhone || settings.company_phone,
+    resolveBusinessWhatsappPhone(settings, wahaCfg.adminNotifyPhone),
     whatsappSummaryText,
   );
 

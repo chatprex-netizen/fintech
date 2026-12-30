@@ -5,10 +5,16 @@ import { fail, ok } from "@/lib/http";
 import { PAYMENT_METHODS } from "@/lib/constants";
 import { createLoan, registerPayment, renewalRequirements } from "@/lib/lending";
 import { chargeYapeViaCulqi } from "@/lib/culqi";
-import { notifyTeamViaWaha } from "@/lib/waha";
-import { logActivity } from "@/lib/records";
+import { getWahaConfig, notifyTeamViaWaha } from "@/lib/waha";
+import { getOrCreateConversation } from "@/lib/messaging";
+import { getSettings, logActivity } from "@/lib/records";
 import { saveFile } from "@/lib/storage";
 import { analyzeVoucherImage } from "@/lib/ai";
+import {
+  buildClientLoanConfirmMessage,
+  buildWhatsappConfirmUrl,
+  resolveBusinessWhatsappPhone,
+} from "@/lib/whatsapp-confirm";
 
 const extendSchema = z.object({
   loanId: z.string().min(1),
@@ -209,6 +215,31 @@ export async function POST(req: Request) {
     clientId: client.id,
   });
 
+  await getOrCreateConversation(client.phone, {
+    clientId: client.id,
+    name: `${client.firstName} ${client.lastName}`,
+  });
+
+  const [settings, wahaCfg] = await Promise.all([getSettings(), getWahaConfig()]);
+  const whatsappSummaryText = buildClientLoanConfirmMessage({
+    code: extendedLoan.code,
+    fullName: `${client.firstName} ${client.lastName}`,
+    dni: client.dni,
+    phone: client.phone,
+    email: client.email,
+    amount: activeLoan.principal,
+    frequency: activeLoan.frequency,
+    installments: activeLoan.installments,
+    address: client.address,
+    district: client.district,
+    disbursementBank: client.disbursementBank,
+    isExtension: true,
+  });
+  const whatsappConfirmUrl = buildWhatsappConfirmUrl(
+    resolveBusinessWhatsappPhone(settings, wahaCfg.adminNotifyPhone),
+    whatsappSummaryText,
+  );
+
   await notifyTeamViaWaha(
     `🔄 *Extensión de préstamo ${paidInstantly ? "(Activada al instante)" : "(Pendiente verificación)"}*\nCliente: ${client.firstName} ${client.lastName} (DNI ${client.dni})\nPréstamo: ${activeLoan.code} → ${extendedLoan.code}\nCapital: S/ ${activeLoan.principal.toFixed(2)}\nGastos/Intereses cubiertos: S/ ${reqs.missingForExtension.toFixed(2)}`,
   );
@@ -219,6 +250,8 @@ export async function POST(req: Request) {
       loan: extendedLoan,
       activatedInstantly: paidInstantly,
       reference: instantRef,
+      whatsappConfirmUrl,
+      whatsappSummaryText,
     },
     { status: 201 },
   );

@@ -53,6 +53,7 @@ type WizardState = {
   birthDate: string;
   email: string;
   address: string;
+  addressReference: string;
   district: string;
   employment: string;
   monthlyIncome: string;
@@ -123,6 +124,7 @@ export function SolicitarWizard({
     birthDate: "",
     email: "",
     address: "",
+    addressReference: "",
     district: "",
     employment: "dependiente",
     monthlyIncome: "",
@@ -509,6 +511,7 @@ export function SolicitarWizard({
       fd.set("birthDate", state.birthDate);
       if (state.email.trim()) fd.set("email", state.email.trim());
       if (state.address.trim()) fd.set("address", state.address.trim());
+      if (state.addressReference.trim()) fd.set("addressReference", state.addressReference.trim());
       if (state.district.trim()) fd.set("district", state.district.trim());
       fd.set("employment", state.employment);
       fd.set("monthlyIncome", state.monthlyIncome);
@@ -980,6 +983,17 @@ export function SolicitarWizard({
                   placeholder="Ej. Miraflores, Lima"
                   value={state.district}
                   onChange={(e) => update({ district: e.target.value })}
+                />
+              </Field>
+              <Field
+                label="Referencia de ubicación del domicilio"
+                hint="Ayuda a ubicar tu vivienda (esquina, parque, color de fachada, etc.)"
+                className="sm:col-span-2"
+              >
+                <Input
+                  placeholder="Ej. Frente al parque San Martín, casa de 2 pisos color crema"
+                  value={state.addressReference}
+                  onChange={(e) => update({ addressReference: e.target.value })}
                 />
               </Field>
               <Field label="Empresa o nombre del negocio">

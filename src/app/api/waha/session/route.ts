@@ -51,6 +51,18 @@ async function fetchSessionAndQr(cfg: WahaConfig, includeQr = true) {
     };
     status = String(data.status || "STOPPED").toUpperCase();
     me = data.me ?? null;
+    if (me?.id) {
+      const connectedPhone = normalizeWahaPhone(me.id);
+      if (connectedPhone.length >= 9) {
+        await db.setting
+          .upsert({
+            where: { key: "waha_connected_phone" },
+            update: { value: connectedPhone },
+            create: { key: "waha_connected_phone", value: connectedPhone },
+          })
+          .catch(() => null);
+      }
+    }
     configuredWebhooks = (data.config?.webhooks ?? [])
       .map((w) => w.url || "")
       .filter(Boolean);

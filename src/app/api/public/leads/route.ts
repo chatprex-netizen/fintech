@@ -13,7 +13,11 @@ import { getSettings, logActivity, nextCode } from "@/lib/records";
 import { getOrCreateConversation } from "@/lib/messaging";
 import { fireAutomation } from "@/lib/automations";
 import { getWahaConfig, notifyTeamViaWaha } from "@/lib/waha";
-import { buildClientLoanConfirmMessage, buildWhatsappConfirmUrl } from "@/lib/whatsapp-confirm";
+import {
+  buildClientLoanConfirmMessage,
+  buildWhatsappConfirmUrl,
+  resolveBusinessWhatsappPhone,
+} from "@/lib/whatsapp-confirm";
 import { notifyLeadReceived, notifyRegistrationConfirm } from "@/lib/notifications";
 import { resolveSmtpConfig } from "@/lib/mailer";
 import { checkRateLimit, getClientIp } from "../_lib/rate-limit";
@@ -447,6 +451,11 @@ export async function POST(req: Request) {
 
   const wahaCfg = await getWahaConfig();
   const requestedFrequency = str(fd, "frequency") || undefined;
+  const addressReference = str(fd, "addressReference") || undefined;
+  if (addressReference) {
+    const mergedAddress = [lead.address, `Ref: ${addressReference}`].filter(Boolean).join(" · ");
+    await db.lead.update({ where: { id: lead.id }, data: { address: mergedAddress } }).catch(() => null);
+  }
   const whatsappSummaryText = buildClientLoanConfirmMessage({
     code: lead.code,
     fullName: `${lead.firstName} ${lead.lastName}`,
@@ -459,16 +468,16 @@ export async function POST(req: Request) {
     purpose: data.purpose,
     monthlyIncome: data.monthlyIncome,
     employment: data.employment,
+    address: data.address,
+    addressReference,
     district: data.district,
     disbursementBank: data.disbursementBank,
   });
-  const whatsappConfirmUrl = buildWhatsappConfirmUrl(
-    wahaCfg.adminNotifyPhone || settings.company_phone,
-    whatsappSummaryText,
-  );
+  const businessWhatsapp = resolveBusinessWhatsappPhone(settings, wahaCfg.adminNotifyPhone);
+  const whatsappConfirmUrl = buildWhatsappConfirmUrl(businessWhatsapp, whatsappSummaryText);
 
   await notifyTeamViaWaha(
-    `🆕 *Nueva solicitud de préstamo (${lead.code})*\n• Titular: ${lead.firstName} ${lead.lastName}\n• DNI: ${lead.dni}\n• Celular: ${data.phone}\n• Correo: ${data.email}\n• Monto: S/ ${lead.amount.toFixed(2)}\n• Plazo: ${requestedFrequency ? requestedFrequency.replace("_", " ") : `${lead.installments} cuota(s)`}\n• Distrito: ${data.district || "—"}\n• Ingreso: ${data.monthlyIncome ? `S/ ${data.monthlyIncome.toFixed(2)}` : "—"}`,
+    `🆕 *Nueva solicitud de préstamo (${lead.code})*\n• Titular: ${lead.firstName} ${lead.lastName}\n• DNI: ${lead.dni}\n• Celular: ${data.phone}\n• Correo: ${data.email}\n• Monto: S/ ${lead.amount.toFixed(2)}\n• Plazo: ${requestedFrequency ? requestedFrequency.replace("_", " ") : `${lead.installments} cuota(s)`}\n• Domicilio: ${data.address || "—"}${addressReference ? `\n• Referencia: ${addressReference}` : ""}\n• Distrito: ${data.district || "—"}\n• Ingreso: ${data.monthlyIncome ? `S/ ${data.monthlyIncome.toFixed(2)}` : "—"}`,
   );
 
   // Enviar confirmación prioritaria por correo + notificación adicional por WhatsApp

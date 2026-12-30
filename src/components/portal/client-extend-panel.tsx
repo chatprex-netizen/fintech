@@ -32,7 +32,7 @@ type Props = {
   yapeQrUrl?: string;
   plinQrUrl?: string;
   platforms: PaymentPlatformConfig[];
-  onExtended: () => void;
+  onExtended: (whatsappConfirmUrl?: string | null) => void;
 };
 
 export function ClientExtendPanel({
@@ -108,6 +108,7 @@ export function ClientExtendPanel({
   async function submitInstantExtend(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
+    const waWin = typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
     try {
       const res = await fetch("/api/cuenta/extend", {
         method: "POST",
@@ -126,9 +127,19 @@ export function ClientExtendPanel({
           ? `¡Extensión ${json.loan?.code || ""} activada al instante!`
           : "Extensión registrada correctamente",
       );
+      if (json.whatsappConfirmUrl) {
+        if (waWin && !waWin.closed) {
+          waWin.location.href = json.whatsappConfirmUrl;
+        } else {
+          window.open(json.whatsappConfirmUrl, "_blank", "noopener,noreferrer");
+        }
+      } else {
+        waWin?.close();
+      }
       setYapeOtp("");
-      onExtended();
+      onExtended(json.whatsappConfirmUrl ?? null);
     } catch (err) {
+      waWin?.close();
       toast(err instanceof Error ? err.message : "Error procesando extensión", "error");
     } finally {
       setSubmitting(false);
@@ -138,6 +149,7 @@ export function ClientExtendPanel({
   async function submitDirectExtend(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
+    const waWin = typeof window !== "undefined" ? window.open("about:blank", "_blank") : null;
     try {
       const fd = new FormData();
       fd.set("loanId", loanId);
@@ -156,8 +168,18 @@ export function ClientExtendPanel({
           ? "¡Extensión activada bajo las mismas condiciones!"
           : "Comprobante enviado. Tu extensión quedará activa tras verificación.",
       );
-      onExtended();
+      if (json.whatsappConfirmUrl) {
+        if (waWin && !waWin.closed) {
+          waWin.location.href = json.whatsappConfirmUrl;
+        } else {
+          window.open(json.whatsappConfirmUrl, "_blank", "noopener,noreferrer");
+        }
+      } else {
+        waWin?.close();
+      }
+      onExtended(json.whatsappConfirmUrl ?? null);
     } catch (err) {
+      waWin?.close();
       toast(err instanceof Error ? err.message : "Error al extender el préstamo", "error");
     } finally {
       setSubmitting(false);
